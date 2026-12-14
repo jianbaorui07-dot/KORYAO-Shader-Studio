@@ -68,7 +68,7 @@ jobs:
           python -m playwright install --with-deps chromium
       - name: Generate, compile and render all four template defaults
         run: |
-          python tests/smoke_templates.py --out "$RUNNER_TEMP/template-evidence" --cache-dir "$RUNNER_TEMP/shader-cache" --require-compiler --browser
+          python tests/smoke_templates.py --out "$RUNNER_TEMP/template-evidence" --cache-dir "$RUNNER_TEMP/shader-cache" --require-compiler --browser --require-browser
       - name: Preserve the actual reports and projects
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

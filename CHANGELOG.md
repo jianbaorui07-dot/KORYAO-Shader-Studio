@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-15 — Guarded editing and PNG rendering
+
+- Upgrade the explicit toolchain lock from `18f59d179ff17966e3bd93277ae3af71ea507ab3` to the verified v1.1 commit `07cc6a9f05ddb35359634de0b12bda1323cddc3f`, including all 19 files; preserve the original shader source pin.
+- Expose project reads, source-hash guarded updates and fixed-frame PNG rendering through the existing main CLI.
+- Preserve previous source/metadata snapshots, persistent preview settings, attribution and template delivery evidence.
+- Load verified sibling Python modules in a private namespace so rendering uses the locked code without mixing other installations.
+- Extend template integration checks through edits, settings, real PNG output and honest unavailable-runtime reporting.
+- The Skill commit passed 45 integration tests, 8 sampled WebGL2 cases and 3 function-tool rendering scenarios in [run 49342131594](https://github.com/jianbaorui07-dot/KORYAO-Shader-Studio/actions/runs/49342131594). Main-entry integration results belong to this change's own CI run.
+
 ## 2026-12-15 — Reusable project templates
 
 - Add one main-branch CLI for setup, template discovery, dry-run plans, project creation, search, inspection, rebuild and validation.

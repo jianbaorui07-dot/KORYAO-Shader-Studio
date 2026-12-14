@@ -2,7 +2,7 @@
 
 Scope: the lightweight `main` distribution of KORYAO Shader Studio. This revision retains the legacy JSONL metadata utility and adds original project-template tooling, documentation, workflow forms and synthetic tests. It does not vendor the GLSL catalogue, shaders or preview-image bytes. `setup` downloads a fixed external Skill to a user cache outside the repository, verifies every locked file, and preserves that Skill's own license and notices. Project generation separately obtains hash-verified source and exports its original attribution into the user's project.
 
-The existing `skills/glsl-studio` implementation is pinned at `18f59d179ff17966e3bd93277ae3af71ea507ab3`; its GLSL source remains pinned at `fbd8580b87b6b29578f3a4a0f9249128a7de64c9`. Those branches, the original backup and release archives keep their own terms. The root MIT license applies to this branch's original code and documentation; it does not relicense downloaded tools, shader works, linked reference images or historical content. The earlier research repository is not modified.
+The existing `skills/glsl-studio` implementation is pinned at `07cc6a9f05ddb35359634de0b12bda1323cddc3f`; its GLSL source remains pinned at `fbd8580b87b6b29578f3a4a0f9249128a7de64c9`. Those branches, the original backup and release archives keep their own terms. The root MIT license applies to this branch's original code and documentation; it does not relicense downloaded tools, shader works, linked reference images or historical content. The earlier research repository is not modified.
 
 ## Included files — distribution register
 
@@ -27,7 +27,7 @@ The exact machine-checked path list is `repository-files.txt`. Each path in the 
 | tools/toolchain.py | Original fixed-version download, integrity checks and adapter | MIT |
 | tools/check_repository.py | Original distribution-manifest gate | MIT |
 | templates/projects.json | Original project recipes using public source IDs | MIT for recipe metadata; no shader source included |
-| templates/toolchain.lock.json | Observed commit, filename, size and blob identities for 16 external Skill files | Dependency identity metadata only; external files retain their own terms |
+| templates/toolchain.lock.json | Observed commit, filename, size and blob identities for 19 external Skill files | Dependency identity metadata only; external files retain their own terms |
 | tests/test_studio.py | Original offline behavior tests using synthetic backend fixtures | MIT |
 | tests/test_toolchain.py | Original integrity and installation behavior tests using synthetic fixtures | MIT |
 | tests/smoke_templates.py | Original end-to-end CLI and browser integration gate | MIT; generated projects retain upstream terms and stay outside this tree |

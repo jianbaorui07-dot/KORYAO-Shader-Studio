@@ -5,6 +5,7 @@ code is checked before import. Setup is explicit; discovery never installs code.
 """
 from __future__ import annotations
 
+import builtins
 import hashlib
 import json
 import os
@@ -68,7 +69,7 @@ def read_lock():
             seen.add(name)
             _require(type(record["size"]) is int and 0 < record["size"] <= MAX_FILE_BYTES)
             _require(re.fullmatch(r"[0-9a-f]{40}", record["git_blob_sha"]))
-        _require({"SKILL.md", "scripts/shader_core.py", "assets/catalog.json", "assets/source-files.json"} <= seen)
+        _require({"SKILL.md", "scripts/shader_core.py", "scripts/shader_render.py", "assets/catalog.json", "assets/source-files.json"} <= seen)
     except (OSError, ValueError, KeyError, TypeError, AssertionError) as error:
         raise ToolchainError("invalid_toolchain_lock", "The toolchain lock is invalid; restore it from a reviewed commit.") from error
     return lock
@@ -109,25 +110,29 @@ def _safe_file(root, relative):
     return file
 
 
-def verify_toolchain(root, lock=None):
+def _verified_files(root, lock=None):
+    """Return the exact checked bytes, including delayed Python dependencies."""
     lock = lock or read_lock()
     root = Path(root).expanduser().absolute()
     if root.is_symlink() or not root.is_dir():
         raise ToolchainError("toolchain_missing", "Run python tools/studio.py setup, or supply --skill-root with the pinned Skill folder.")
     if root.parent.is_symlink():
         raise ToolchainError("toolchain_symlink", "The toolchain storage directory cannot be a symbolic link.")
-    core = None
+    files = {}
     try:
         for record in lock["files"]:
             file = _safe_file(root, record["path"])
             if not file.is_file() or file.stat().st_size != record["size"]:
                 raise ToolchainError("toolchain_hash_mismatch", "Missing or changed toolchain file: " + record["path"])
-            data = _verified_bytes(file.read_bytes(), record)
-            if record["path"] == "scripts/shader_core.py":
-                core = data
+            with file.open("rb") as handle:
+                files[record["path"]] = _verified_bytes(handle.read(record["size"] + 1), record)
     except OSError as error:
         raise ToolchainError("toolchain_read_failed", str(error)) from error
-    return core
+    return files
+
+
+def verify_toolchain(root, lock=None):
+    return _verified_files(root, lock)["scripts/shader_core.py"]
 
 
 def _download(url, record):
@@ -179,14 +184,52 @@ def install_toolchain(cache_dir=None, offline=False):
             shutil.rmtree(staging)
 
 
+def _verified_core(root, files):
+    """Resolve sibling imports inside one private, verified module graph.
+
+    shader_core imports shader_render lazily, and shader_render imports the
+    core's error class and helpers. A global sys.path/sys.modules entry could
+    select another Skill or unchecked Python/pyc, so neither is modified here.
+    Each library captures its own checked source bytes and module identities.
+    """
+    sources = {
+        PurePosixPath(name).stem: (root / name, data)
+        for name, data in files.items()
+        if PurePosixPath(name).parent == PurePosixPath("scripts") and name.endswith(".py")
+    }
+    modules = {}
+    siblings = set(sources) | {"shader_core", "shader_render", "shader_tool", "mcp_server"}
+
+    def verified_import(name, globals=None, locals=None, fromlist=(), level=0):
+        if level == 0 and name.partition(".")[0] in siblings:
+            if name not in sources:
+                raise ToolchainError("toolchain_module_missing", "The locked toolchain does not contain " + name + ".")
+            return load(name)
+        return builtins.__import__(name, globals, locals, fromlist, level)
+
+    def load(name):
+        if name in modules:
+            return modules[name]
+        filename, code = sources[name]
+        module = types.ModuleType("koryao_verified_" + name)
+        module.__file__ = str(filename)
+        module.__dict__["__builtins__"] = {**vars(builtins), "__import__": verified_import}
+        modules[name] = module
+        try:
+            # Execute checked bytes only; never ask Python to load cached pyc.
+            exec(compile(code, module.__file__, "exec"), module.__dict__)
+        except BaseException:
+            modules.pop(name, None)
+            raise
+        return module
+
+    return load("shader_core")
+
+
 def make_library(skill_root=None, source_root=None, cache_dir=None, offline=False):
     lock = read_lock()
     root = Path(skill_root).expanduser().absolute() if skill_root else installed_path(cache_dir, lock)
-    code = verify_toolchain(root, lock)
-    module = types.ModuleType("koryao_verified_shader_core")
-    module.__file__ = str(root / "scripts" / "shader_core.py")
-    # Execute the bytes just checked, avoiding stale or externally supplied pyc.
-    exec(compile(code, module.__file__, "exec"), module.__dict__)
+    module = _verified_core(root, _verified_files(root, lock))
     library = module.ShaderLibrary(source_root=source_root, cache_dir=cache_root(cache_dir) / "sources", offline=offline)
     if library.commit != lock["source_commit"]:
         raise ToolchainError("source_version_mismatch", "The toolchain source snapshot differs from the lock.")
