@@ -91,7 +91,7 @@ def render(projects, browser_executable=None):
                     page.wait_for_function("window.__KORYAO_SHADER_REPORT__?.drawn === true || window.__KORYAO_SHADER_REPORT__?.error", timeout=90000)
                     first = page.evaluate(PIXELS)
                     first_pixels = check_frame(first)
-                    item["webgl"] = {"status": "passed", "first_frame": first, "software_rendering_requested": True, "visual_review": "not_run"}
+                    item["webgl"] = {"status": "checking", "first_frame": first, "software_rendering_requested": True, "visual_review": "not_run"}
                     screenshot = Path(item["project_dir"]) / "smoke.png"
                     page.screenshot(path=str(screenshot))
                     if item["template"] == "motion-study":
@@ -108,6 +108,11 @@ def render(projects, browser_executable=None):
                         item["webgl"]["changed_rgba_components"] = changed
                     if errors:
                         raise RuntimeError("Browser page errors: " + "; ".join(errors))
+                    item["webgl"]["status"] = "passed"
+                except Exception as error:
+                    item["webgl"]["status"] = "failed"
+                    item["webgl"]["error"] = str(error)
+                    raise
                 finally:
                     page.close()
         finally:
