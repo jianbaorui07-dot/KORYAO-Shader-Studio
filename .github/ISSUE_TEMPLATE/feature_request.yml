@@ -1,0 +1,51 @@
+name: Feature request / 功能与模板建议
+description: 描述真实使用场景、重复步骤和可判断完成的结果。
+title: "[Feature] "
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: 建议类型
+      options:
+        - 新项目模板
+        - 模板参数或交付结构
+        - CLI 工作流程
+        - 模型宿主或 MCP 接入
+        - 预览与验证
+        - 文档与示例
+        - 其他改进
+    validations:
+      required: true
+  - type: textarea
+    id: scenario
+    attributes:
+      label: 使用场景
+      description: 谁在做什么任务？当前需要重复完成哪些步骤？
+      placeholder: 我希望在……时，能够……
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 建议的行为
+      description: 描述输入、操作和输出。新模板请说明用途、默认起点和交付文件。
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: 如何判断完成？
+      description: 给出可检查的例子或验收条件。
+      placeholder: |
+        输入：
+        预期输出：
+        验证方式：
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: 现有做法与相关参考
+      description: 可填写尝试过的命令、相关 Issue 或公开参考链接。
+    validations:
+      required: false

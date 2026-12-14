@@ -1,0 +1,78 @@
+name: Bug report / 错误报告
+description: 提供可复现的命令、环境和实际结果，帮助定位工具或模板的问题。
+title: "[Bug] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        请提供能够复现问题的最小例子。命令、Shader ID 和项目版本越具体，越容易定位。
+  - type: dropdown
+    id: area
+    attributes:
+      label: 发生在哪个步骤？
+      options:
+        - 准备工具链 / setup
+        - 模板或计划 / templates and plan
+        - 初始化项目 / init
+        - 检索或运行要求 / search and inspect
+        - 构建或编译 / build and validate
+        - 浏览器预览 / WebGL2 preview
+        - MCP 或模型宿主接入
+        - 旧版 JSONL 元数据工具
+        - 文档或其他问题
+    validations:
+      required: true
+  - type: input
+    id: revision
+    attributes:
+      label: 仓库提交或版本
+      description: 可填写 git rev-parse HEAD 的输出；无法确认时说明获取方式。
+      placeholder: 提交 SHA、分支或下载来源
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: 运行环境
+      description: 涉及浏览器、GPU 或模型宿主时，请同时填写相关版本。
+      placeholder: |
+        操作系统：
+        Python 版本：
+        浏览器与版本（如适用）：
+        GPU / 软件渲染（如适用）：
+        模型宿主与接入方式（如适用）：
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: 复现步骤与命令
+      description: 包含模板 ID、Shader ID、全局选项和触发问题所需的步骤。
+      placeholder: |
+        1. 准备环境……
+        2. 运行 python3 tools/studio.py ……
+        3. 观察到……
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 预期结果
+      placeholder: 完成操作后，希望得到什么？
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: 实际结果
+      description: 描述错误或画面差异；可附相关截图。
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: 相关日志或渲染报告
+      description: 可粘贴命令输出或 __KORYAO_SHADER_REPORT__，提交前移除密钥与私人路径。
+      render: text
+    validations:
+      required: false
