@@ -1,6 +1,152 @@
 # Cleveland Museum of Art | Open Access
 
-Public work records with item-level CC0 flags, linked to the museum's original images. [Open access policy](https://www.clevelandart.org/open-access).
+24 local previews matched to item-level CC0 records. Source: Cleveland Museum of Art. [Open access policy](https://www.clevelandart.org/open-access).
+
+### The Sacrifice of Isaac
+
+[![Artwork 117032](previews/cleveland/117032.jpg)](https://clevelandart.org/art/1937.577)
+
+[Work record](https://clevelandart.org/art/1937.577) · [Original image](https://openaccess-cdn.clevelandart.org/1937.577/1937.577_web.jpg) · CC0
+
+### Adeline Ravoux
+
+[![Artwork 135299](previews/cleveland/135299.jpg)](https://clevelandart.org/art/1958.31)
+
+[Work record](https://clevelandart.org/art/1958.31) · [Original image](https://openaccess-cdn.clevelandart.org/1958.31/1958.31_web.jpg) · CC0
+
+### George Washington at Princeton
+
+[![Artwork 98268](previews/cleveland/98268.jpg)](https://clevelandart.org/art/1917.946)
+
+[Work record](https://clevelandart.org/art/1917.946) · [Original image](https://openaccess-cdn.clevelandart.org/1917.946/1917.946_web.jpg) · CC0
+
+### Twilight in the Wilderness
+
+[![Artwork 141639](previews/cleveland/141639.jpg)](https://clevelandart.org/art/1965.233)
+
+[Work record](https://clevelandart.org/art/1965.233) · [Original image](https://openaccess-cdn.clevelandart.org/1965.233/1965.233_web.jpg) · CC0
+
+### Portrait of a Family Playing Music
+
+[![Artwork 128391](previews/cleveland/128391.jpg)](https://clevelandart.org/art/1951.355)
+
+[Work record](https://clevelandart.org/art/1951.355) · [Original image](https://openaccess-cdn.clevelandart.org/1951.355/1951.355_web.jpg) · CC0
+
+### Wineglass and a Bowl of Fruit
+
+[![Artwork 138359](previews/cleveland/138359.jpg)](https://clevelandart.org/art/1962.292)
+
+[Work record](https://clevelandart.org/art/1962.292) · [Original image](https://openaccess-cdn.clevelandart.org/1962.292/1962.292_web.jpg) · CC0
+
+### Elizabeth Shewell West and Her Son, Raphael
+
+[![Artwork 109245](previews/cleveland/109245.jpg)](https://clevelandart.org/art/1927.393)
+
+[Work record](https://clevelandart.org/art/1927.393) · [Original image](https://openaccess-cdn.clevelandart.org/1927.393/1927.393_web.jpg) · CC0
+
+### Frieze of Dancers
+
+[![Artwork 125104](previews/cleveland/125104.jpg)](https://clevelandart.org/art/1946.83)
+
+[Work record](https://clevelandart.org/art/1946.83) · [Original image](https://openaccess-cdn.clevelandart.org/1946.83/1946.83_web.jpg) · CC0
+
+### Hunting near Hartenfels Castle
+
+[![Artwork 135428](previews/cleveland/135428.jpg)](https://clevelandart.org/art/1958.425)
+
+[Work record](https://clevelandart.org/art/1958.425) · [Original image](https://openaccess-cdn.clevelandart.org/1958.425/1958.425_web.jpg) · CC0
+
+### View of Schroon Mountain, Essex County, New York, After a Storm
+
+[![Artwork 93014](previews/cleveland/93014.jpg)](https://clevelandart.org/art/1917.1335)
+
+[Work record](https://clevelandart.org/art/1917.1335) · [Original image](https://openaccess-cdn.clevelandart.org/1917.1335/1917.1335_web.jpg) · CC0
+
+### The Holy Family on the Steps
+
+[![Artwork 150389](previews/cleveland/150389.jpg)](https://clevelandart.org/art/1981.18)
+
+[Work record](https://clevelandart.org/art/1981.18) · [Original image](https://openaccess-cdn.clevelandart.org/1981.18/1981.18_web.jpg) · CC0
+
+### Stag at Sharkey's
+
+[![Artwork 92937](previews/cleveland/92937.jpg)](https://clevelandart.org/art/1922.1133)
+
+[Work record](https://clevelandart.org/art/1922.1133) · [Original image](https://openaccess-cdn.clevelandart.org/1922.1133/1922.1133_web.jpg) · CC0
+
+### A Genoese Lady with Her Child
+
+[![Artwork 131819](previews/cleveland/131819.jpg)](https://clevelandart.org/art/1954.392)
+
+[Work record](https://clevelandart.org/art/1954.392) · [Original image](https://openaccess-cdn.clevelandart.org/1954.392/1954.392_web.jpg) · CC0
+
+### The Crucifixion of Saint Andrew
+
+[![Artwork 148758](previews/cleveland/148758.jpg)](https://clevelandart.org/art/1976.2)
+
+[Work record](https://clevelandart.org/art/1976.2) · [Original image](https://openaccess-cdn.clevelandart.org/1976.2/1976.2_web.jpg) · CC0
+
+### Cupid and Psyche
+
+[![Artwork 138464](previews/cleveland/138464.jpg)](https://clevelandart.org/art/1962.37)
+
+[Work record](https://clevelandart.org/art/1962.37) · [Original image](https://openaccess-cdn.clevelandart.org/1962.37/1962.37_web.jpg) · CC0
+
+### Portrait of Tieleman Roosterman
+
+[![Artwork 160885](previews/cleveland/160885.jpg)](https://clevelandart.org/art/1999.173)
+
+[Work record](https://clevelandart.org/art/1999.173) · [Original image](https://openaccess-cdn.clevelandart.org/1999.173/1999.173_web.jpg) · CC0
+
+### The Race Track (Death on a Pale Horse)
+
+[![Artwork 110180](previews/cleveland/110180.jpg)](https://clevelandart.org/art/1928.8)
+
+[Work record](https://clevelandart.org/art/1928.8) · [Original image](https://openaccess-cdn.clevelandart.org/1928.8/1928.8_web.jpg) · CC0
+
+### The Red Kerchief
+
+[![Artwork 135382](previews/cleveland/135382.jpg)](https://clevelandart.org/art/1958.39)
+
+[Work record](https://clevelandart.org/art/1958.39) · [Original image](https://openaccess-cdn.clevelandart.org/1958.39/1958.39_web.jpg) · CC0
+
+### Peregrine Falcons (Duck Hawks)
+
+[![Artwork 140408](previews/cleveland/140408.jpg)](https://clevelandart.org/art/1964.351)
+
+[Work record](https://clevelandart.org/art/1964.351) · [Original image](https://openaccess-cdn.clevelandart.org/1964.351/1964.351_web.jpg) · CC0
+
+### Mme L . . . (Laure Borreau)
+
+[![Artwork 137259](previews/cleveland/137259.jpg)](https://clevelandart.org/art/1962.2)
+
+[Work record](https://clevelandart.org/art/1962.2) · [Original image](https://openaccess-cdn.clevelandart.org/1962.2/1962.2_web.jpg) · CC0
+
+### Portrait of a Man, Possibly Girolamo Rosati
+
+[![Artwork 127571](previews/cleveland/127571.jpg)](https://clevelandart.org/art/1950.250)
+
+[Work record](https://clevelandart.org/art/1950.250) · [Original image](https://openaccess-cdn.clevelandart.org/1950.250/1950.250_web.jpg) · CC0
+
+### Portrait of Dora Wheeler
+
+[![Artwork 102578](previews/cleveland/102578.jpg)](https://clevelandart.org/art/1921.1239)
+
+[Work record](https://clevelandart.org/art/1921.1239) · [Original image](https://openaccess-cdn.clevelandart.org/1921.1239/1921.1239_web.jpg) · CC0
+
+### Nathaniel Hurd
+
+[![Artwork 94979](previews/cleveland/94979.jpg)](https://clevelandart.org/art/1915.534)
+
+[Work record](https://clevelandart.org/art/1915.534) · [Original image](https://openaccess-cdn.clevelandart.org/1915.534/1915.534_web.jpg) · CC0
+
+### The Biglin Brothers Turning the Stake
+
+[![Artwork 151904](previews/cleveland/151904.jpg)](https://clevelandart.org/art/1927.1984)
+
+[Work record](https://clevelandart.org/art/1927.1984) · [Original image](https://openaccess-cdn.clevelandart.org/1927.1984/1927.1984_web.jpg) · CC0
+
+## Full public work index
 
 | Work | Date | Source image |
 |---|---|---|

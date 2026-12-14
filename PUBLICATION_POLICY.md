@@ -5,3 +5,5 @@
 - Catalogs are reconstructed with allowlisted fields, not copied verbatim. No private archive references or hashes are published.
 - Source registry license labels are not independent rights clearance. Link-only entries are not bundled assets.
 - This is a first public-safe subset, not a full mirror.
+
+Local museum previews are permitted only when matched to an item-level CC0 record, their Git blob SHA matches the original preview, and a JPEG header check excludes comments and APP1–APP15 metadata. All original bulk archive files remain excluded.

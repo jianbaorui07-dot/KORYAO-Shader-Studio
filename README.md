@@ -10,6 +10,7 @@
 | Open Doodles / 手绘插画 | 33 | [open-doodles.jsonl](catalog/open-doodles.jsonl) |
 | Open Peeps / 人物插画 | 108 | [open-peeps.jsonl](catalog/open-peeps.jsonl) |
 | Cleveland Museum of Art / 开放艺术馆藏 | 170 | [cleveland.jsonl](catalog/cleveland.jsonl) |
+| Local CC0 artwork thumbnails / 艺术预览 | 24 | [Gallery](GALLERY.md) |
 
 [Artwork browser / 艺术作品浏览](GALLERY.md)
 
