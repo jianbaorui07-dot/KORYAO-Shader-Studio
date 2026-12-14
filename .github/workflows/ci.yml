@@ -1,0 +1,35 @@
+name: Code-only checks
+on:
+  push:
+    branches: [main, 'release/**']
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ['3.10', '3.11', '3.12', '3.13']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Verify tracked-file allowlist
+        shell: python
+        run: |
+          import subprocess
+          expected = {".github/workflows/ci.yml", ".gitignore", "README.md", "LICENSE", "PROVENANCE.md", "PUBLICATION_POLICY.md", "CONTRIBUTING.md", "CHANGELOG.md", "tools/catalog.py", "tests/test_catalog.py", "examples/generate_demo.py"}
+          actual = set(subprocess.check_output(["git", "ls-files"], text=True).splitlines())
+          assert actual == expected, (actual - expected, expected - actual)
+      - run: python -m unittest discover -s tests -v
+      - run: python examples/generate_demo.py > demo.jsonl
+      - run: python tools/catalog.py check demo.jsonl
+      - run: python tools/catalog.py stats demo.jsonl
+      - run: python tools/catalog.py search demo.jsonl blue --category layout --limit 2
