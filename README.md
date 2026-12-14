@@ -19,15 +19,17 @@ HI organizes illustration and museum references into small, machine-readable col
 Requirements: Python 3.10 or later. No external packages or API credentials are required.
 
 ```sh
-git clone https://github.com/jianbaorui07-dot/hi.git
+git clone --branch release/public-catalog-20261214 https://github.com/jianbaorui07-dot/hi.git
 cd hi
 python tools/catalog.py stats
-python tools/catalog.py search portrait
+python tools/catalog.py search portrait --collection cleveland --limit 10 --format json
 python tools/catalog.py check
 python -m unittest discover -s tests
 ```
 
-The search command returns matching catalog rows as JSON. The check command validates catalog structure, duplicate identifiers, declared CC0 labels, HTTPS references and local preview references. It does not contact publishers or independently determine legal rights.
+Search supports case-insensitive multi-keyword queries, collection filters, result limits, and JSONL (default) or JSON array output. The check command validates field allowlists, source registry consistency, duplicate identifiers, declared CC0 labels, HTTPS references, and missing or unlisted local previews. It reports malformed rows without abandoning the rest of a collection. It does not contact publishers or independently determine legal rights.
+
+See [contribution guidelines](CONTRIBUTING.md) and [development changelog](CHANGELOG.md).
 
 ## Project scope / 项目范围
 
