@@ -24,7 +24,7 @@
         <p class="section-label">Preview controls</p>
         <div class="actions"><button id="play" type="button" class="primary" disabled>Play</button><button id="reset" type="button" disabled>Reset</button></div>
         <label class="field"><span>Resolution</span><select id="resolution" disabled><option value="320" selected>320 px · Preview</option><option value="640">640 px</option><option value="960">960 px</option><option value="1200">1200 px · Export</option></select></label>
-        <div class="field" id="time-field" hidden><label for="time-number" class="unit">Time</label><div class="time-values"><input id="time-number" type="number" min="0" step="0.01" value="0"><span class="unit">seconds</span></div><input id="time-range" type="range" min="0" max="3" step="0.01" value="0" aria-label="Animation time"></div>
+        <div class="field" id="time-field" hidden><label for="time-number" class="unit">Time</label><div class="time-values"><input id="time-number" type="number" min="0" max="86400" step="0.01" value="0"><span class="unit">seconds</span></div><input id="time-range" type="range" min="0" max="3" step="0.01" value="0" aria-label="Animation time"></div>
         <label class="field" id="camera-field" hidden><span>Camera</span><select id="camera"></select></label>
         <label class="field" id="light-field" hidden><span>Lighting</span><select id="light"></select></label>
         <label class="field" id="open-field" hidden><span>Open / cutaway</span><input id="open" type="range" min="0" max="1" step="0.01" value="0"></label>
@@ -43,12 +43,14 @@
   (() => {
     const $ = id => document.getElementById(id);
     const report = window.__KORYAO_SHADER_REPORT__ = {
-      status: "error", compiled: false, linked: false, drawn: false,
+      status: "initializing", compile_attempted: false, compiled: false, linked: false, drawn: false,
       gl_error: null, renderer: null, active_uniforms: [], warnings: [],
-      width: 0, height: 0, time: 0, frames: 0
+      uniform_values: {}, source_sha256: null, revision: null,
+      width: 0, height: 0, time: 0, frame: 0, frames: 0, capture_mode: false
     };
     const canvas = $("canvas");
     let gl, program, entry, payload, family, policy, aspect, currentTime = 0, initialTime = 0;
+    let settings = {}, captureDate = null;
     let playing = false, animationRequest = null, lastTick = 0, fence = null, timelineFrame = 0;
     let cameraName = null, lightName = null, drag = false;
     const uniforms = new Map(), parameterValues = {}, textureBindings = [];
@@ -112,6 +114,7 @@
         const type = typeDescription(active.type);
         report.active_uniforms.push({ name, gl_name: active.name, type, size: active.size });
         if (type.includes("SAMPLER")) {
+          if (Object.prototype.hasOwnProperty.call(settings.uniforms || {}, name)) throw new Error(`Sampler ${name} cannot be changed through numeric project settings.`);
           if (active.type !== gl.SAMPLER_2D) throw new Error(`Unsupported active sampler ${name}: ${type}. This offline viewer supplies float sampler2D placeholders only.`);
           if (nextUnit + active.size > maxUnits) throw new Error("The shader needs more texture units than this browser provides.");
           const units = [];
@@ -146,6 +149,53 @@
       });
     }
 
+    function validateSettings(value) {
+      if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Project settings must be an object.");
+      if (Object.keys(value).some(name => !["width", "height", "time", "uniforms"].includes(name))) throw new Error("Unknown project setting.");
+      if ((value.width === undefined) !== (value.height === undefined)) throw new Error("Set both width and height together.");
+      for (const name of ["width", "height"]) {
+        if (value[name] !== undefined && (!Number.isInteger(value[name]) || value[name] < 1 || value[name] > 4096)) throw new Error(`${name} must be an integer from 1 to 4096.`);
+      }
+      if (value.time !== undefined && (typeof value.time !== "number" || !Number.isFinite(value.time) || value.time < 0 || value.time > 86400)) throw new Error("Time must be finite and between 0 and 86400 seconds.");
+      const overrides = value.uniforms === undefined ? {} : value.uniforms;
+      if (!overrides || typeof overrides !== "object" || Array.isArray(overrides) || Object.keys(overrides).length > 64) throw new Error("uniforms must be an object with at most 64 overrides.");
+      if (new TextEncoder().encode(JSON.stringify(overrides)).length > 16384) throw new Error("Uniform overrides exceed 16 KiB.");
+      const reserved = new Set(["resolution", "uresolution", "iresolution", "time", "utime", "itime", "itimedelta", "iframerate", "iframe", "imouse", "idate", "receiver", "hasreceiver", "ureceiver", "uhasreceiver"]);
+      for (const [name, item] of Object.entries(overrides)) {
+        const normalized = name.replace(/_/g, "").toLowerCase();
+        if (!/^[A-Za-z_][A-Za-z0-9_]{0,63}$/.test(name) || name.startsWith("gl_") || ["__proto__", "prototype", "constructor"].includes(name) || reserved.has(normalized) || normalized.startsWith("ichannel") || normalized.startsWith("uchannel")) throw new Error(`Uniform ${name} is controlled by the rendering contract.`);
+        if (Array.isArray(item)) {
+          if (item.length < 1 || item.length > 16 || item.some(number => typeof number !== "number" || !Number.isFinite(number))) throw new Error(`Uniform ${name} requires 1–16 finite numeric components.`);
+        } else if (typeof item !== "boolean" && (typeof item !== "number" || !Number.isFinite(item))) throw new Error(`Uniform ${name} requires a finite number, boolean or numeric vector.`);
+      }
+      return { ...value, uniforms: { ...overrides } };
+    }
+
+    function selectDimensions(width, height) {
+      if (!Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 1 || width > 4096 || height > 4096) throw new Error("Canvas dimensions must be integers from 1 to 4096.");
+      aspect = [width, height];
+      const select = $("resolution");
+      if (!Array.from(select.options).some(option => option.value === String(width))) select.add(new Option(`${width} px · Project`, String(width)));
+      select.value = String(width);
+    }
+
+    function readUniformValues() {
+      const result = {};
+      const plain = value => ArrayBuffer.isView(value) ? Array.from(value) : value;
+      for (const [name, info] of uniforms) {
+        if (info.size === 1) result[name] = plain(gl.getUniform(program, info.location));
+        else {
+          result[name] = [];
+          for (let index = 0; index < info.size; index++) {
+            const location = gl.getUniformLocation(program, info.gl_name.replace("[0]", `[${index}]`));
+            const value = plain(gl.getUniform(program, location));
+            result[name].push(...(Array.isArray(value) ? value : [value]));
+          }
+        }
+      }
+      return result;
+    }
+
     function setUniform(info, value) {
       if (value === undefined || info.location === null || info.type === gl.SAMPLER_2D) return;
       const descriptor = typeDescription(info.type);
@@ -155,7 +205,9 @@
       const expected = components * info.size;
       const all = flatNumbers(value, info.name);
       if (all.length < expected) throw new Error(`Uniform ${info.name} needs ${expected} numeric components; received ${all.length}.`);
+      if (Object.prototype.hasOwnProperty.call(settings.uniforms || {}, info.name) && all.length !== expected) throw new Error(`Project override ${info.name} needs exactly ${expected} components; received ${all.length}.`);
       const numbers = all.slice(0, expected);
+      if (descriptor.startsWith("FLOAT") && numbers.some(number => !Number.isFinite(Math.fround(number)))) throw new Error(`Uniform ${info.name} exceeds the finite 32-bit floating-point range.`);
       if (descriptor.startsWith("BOOL") && numbers.some(number => number !== 0 && number !== 1)) throw new Error(`Boolean uniform ${info.name} accepts only true/false or 0/1.`);
       if (descriptor.startsWith("INT") || descriptor.startsWith("UNSIGNED_INT")) {
         const unsigned = descriptor.startsWith("UNSIGNED_INT");
@@ -175,7 +227,7 @@
     }
 
     function valuesForFrame(width, height, delta) {
-      const values = { ...(entry.defaults || {}), ...parameterValues };
+      const values = { ...(entry.defaults || {}), ...(settings.uniforms || {}), ...parameterValues };
       if (family === "numbered") {
         values.uResolution = [width, height];
         values.uTime = currentTime;
@@ -189,7 +241,7 @@
         values.iFrameRate = delta > 0 ? 1 / delta : Number(entry.defaults?.iFrameRate) > 0 ? Number(entry.defaults.iFrameRate) : 30;
         values.iFrame = timelineFrame;
         values.iMouse = mouse;
-        values.iDate = [now.getFullYear(), now.getMonth(), now.getDate(), now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds() + now.getMilliseconds() / 1000];
+        values.iDate = captureDate || [now.getFullYear(), now.getMonth(), now.getDate(), now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds() + now.getMilliseconds() / 1000];
         values.iChannelTime = [currentTime, currentTime, currentTime, currentTime];
         values.iChannelResolution = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1];
       }
@@ -205,6 +257,8 @@
     function draw(delta = 0) {
       if (!gl || !program || gl.isContextLost()) throw new Error("The WebGL2 context is unavailable. Reload the viewer.");
       const width = Number($("resolution").value), height = Math.max(1, Math.round(width * aspect[1] / aspect[0]));
+      const viewportLimit = gl.getParameter(gl.MAX_VIEWPORT_DIMS), bufferLimit = gl.getParameter(gl.MAX_RENDERBUFFER_SIZE);
+      if (!Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 1 || width > Math.min(4096, bufferLimit, viewportLimit[0]) || height > Math.min(4096, bufferLimit, viewportLimit[1])) throw new Error("The requested canvas dimensions exceed this renderer's supported limits.");
       if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
       gl.viewport(0, 0, width, height);
       gl.useProgram(program);
@@ -217,6 +271,8 @@
       const error = gl.getError();
       report.gl_error = error;
       if (error !== gl.NO_ERROR || gl.isContextLost()) throw new Error(`WebGL draw failed (error ${error}).`);
+      report.frame = timelineFrame;
+      report.uniform_values = readUniformValues();
       timelineFrame++;
       report.frames++;
       report.width = width; report.height = height; report.time = currentTime;
@@ -300,7 +356,7 @@
     $("resolution").onchange = guarded(() => { pause(); draw(); });
     function setTime(value) {
       const next = Number(value);
-      if (!Number.isFinite(next) || next < 0) throw new Error("Time must be a finite, nonnegative number of seconds.");
+      if (!Number.isFinite(next) || next < 0 || next > 86400) throw new Error("Time must be finite and between 0 and 86400 seconds.");
       pause(); currentTime = next; timelineFrame = 0; draw();
     }
     $("time-range").oninput = guarded(() => setTime($("time-range").value));
@@ -338,10 +394,53 @@
     document.addEventListener("visibilitychange", () => { if (document.hidden) { pause(); if (report.status === "ready") $("status").textContent = "Ready · WebGL2"; } });
     canvas.addEventListener("webglcontextlost", event => { event.preventDefault(); report.gl_error = gl ? gl.CONTEXT_LOST_WEBGL : null; fail(new Error("The browser lost the WebGL context. Reload at a smaller resolution.")); });
 
+    // The local renderer calls this bridge on an isolated, network-blocked page.
+    // Capture resets frame-dependent inputs and reads the real drawing buffer.
+    window.__KORYAO_SHADER_CAPTURE_FRAME__ = async () => {
+      try {
+        if (report.status !== "ready" || !report.compiled || !report.linked) throw new Error(report.error || "The shader has not compiled and drawn successfully.");
+        if (!globalThis.crypto?.subtle) throw new Error("Capture hashing requires a secure local context.");
+        pause(); timelineFrame = 0; captureDate = [2000, 0, 1, 0]; report.capture_mode = true;
+        draw(0);
+        gl.finish();
+        const pixels = new Uint8Array(canvas.width * canvas.height * 4);
+        gl.readPixels(0, 0, canvas.width, canvas.height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+        report.read_pixels_gl_error = gl.getError();
+        if (report.read_pixels_gl_error !== gl.NO_ERROR || gl.isContextLost()) throw new Error(`Framebuffer readback failed (error ${report.read_pixels_gl_error}).`);
+        // PNG rows start at the top. Hash exactly that RGBA byte order too.
+        const stride = canvas.width * 4, temporary = new Uint8Array(stride);
+        for (let top = 0, bottom = canvas.height - 1; top < bottom; top++, bottom--) {
+          temporary.set(pixels.subarray(top * stride, (top + 1) * stride));
+          pixels.copyWithin(top * stride, bottom * stride, (bottom + 1) * stride);
+          pixels.set(temporary, bottom * stride);
+        }
+        const digest = async bytes => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)), byte => byte.toString(16).padStart(2, "0")).join("");
+        const attached = gl.getAttachedShaders(program);
+        const fragment = attached.find(shader => gl.getShaderParameter(shader, gl.SHADER_TYPE) === gl.FRAGMENT_SHADER);
+        if (!fragment || !attached.every(shader => gl.getShaderParameter(shader, gl.COMPILE_STATUS)) || !gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error("The actual attached shaders or program failed their compile/link checks.");
+        report.compiled_fragment_sha256 = await digest(new TextEncoder().encode(gl.getShaderSource(fragment)));
+        if (report.source_sha256 && report.compiled_fragment_sha256 !== report.source_sha256) throw new Error("The compiled shader differs from the project's recorded source hash.");
+        report.pixel_sha256 = await digest(pixels);
+        report.pixel_format = "RGBA8"; report.pixel_origin = "top-left";
+        report.capture_date = captureDate.slice();
+        report.uniform_values = readUniformValues();
+        const png = canvas.toDataURL("image/png");
+        if (!png.startsWith("data:image/png;base64,")) throw new Error("The canvas could not encode a PNG image.");
+        syncDetails();
+        return { report: JSON.parse(JSON.stringify(report)), png };
+      } catch (error) { fail(error); throw error; }
+    };
+
     try {
       payload = JSON.parse($("shader-payload").textContent);
       if (!payload || typeof payload.fragment !== "string" || !payload.fragment.trim() || !payload.entry) throw new Error("The shader payload is missing or invalid.");
       entry = payload.entry;
+      settings = validateSettings(payload.settings || {});
+      entry.defaults = { ...(entry.defaults || {}), ...settings.uniforms };
+      if (payload.source_sha256 !== undefined && !/^[a-f0-9]{64}$/.test(payload.source_sha256)) throw new Error("The source SHA-256 is invalid.");
+      report.source_sha256 = payload.source_sha256 || null;
+      report.revision = payload.revision ?? null;
+      if (payload.capture === true) { captureDate = [2000, 0, 1, 0]; report.capture_mode = true; }
       family = entry.family === "study" ? "numbered" : entry.family;
       if (!["numbered", "showcase"].includes(family)) throw new Error("Unsupported shader family: " + String(entry.family));
       policy = typeof entry.render_policy === "string" ? entry.render_policy : entry.render_policy?.mode || entry.render_policy?.kind || "single_pass";
@@ -357,14 +456,16 @@
       if (policy === "known_input_issue" || /fn-226-foliageSampleContact(?:\.glsl)?(?:\s|$)/.test(identity)) throw new Error("This original study requires a signed 64 × 64 contact field and has a documented procedural-macro scope issue. The unchanged source can be exported, but this viewer cannot claim a complete texture-free rendering.");
       aspect = entry.aspect_ratio || (family === "numbered" ? [4, 3] : [16, 9]);
       if (!Array.isArray(aspect) || aspect.length !== 2 || aspect.some(value => typeof value !== "number" || !Number.isFinite(value) || value <= 0)) throw new Error("The aspect ratio must contain two positive finite numbers.");
-      initialTime = Number(entry.defaults?.[family === "numbered" ? "uTime" : "iTime"] ?? (family === "numbered" ? 1.2 : 0));
-      if (!Number.isFinite(initialTime) || initialTime < 0) throw new Error("The initial shader time is invalid.");
+      if (settings.width !== undefined) selectDimensions(settings.width, settings.height);
+      initialTime = Number(settings.time ?? entry.defaults?.[family === "numbered" ? "uTime" : "iTime"] ?? (family === "numbered" ? 1.2 : 0));
+      if (!Number.isFinite(initialTime) || initialTime < 0 || initialTime > 86400) throw new Error("The initial shader time is invalid.");
       currentTime = initialTime;
       if (Array.isArray(entry.defaults?.iMouse) && entry.defaults.iMouse.length === 4) mouse = flatNumbers(entry.defaults.iMouse, "iMouse");
       gl = canvas.getContext("webgl2", { antialias: false, alpha: false, depth: false, stencil: false, preserveDrawingBuffer: true, premultipliedAlpha: false });
       if (!gl) throw new Error("WebGL2 is unavailable in this browser or GPU configuration.");
       const rendererInfo = gl.getExtension("WEBGL_debug_renderer_info");
       report.renderer = rendererInfo ? gl.getParameter(rendererInfo.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+      report.compile_attempted = true;
       const vertex = compile(gl.VERTEX_SHADER, "#version 300 es\nvoid main(){gl_Position=vec4(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.,0.,1.);}");
       const fragment = compile(gl.FRAGMENT_SHADER, payload.fragment);
       report.compiled = true;
@@ -374,7 +475,9 @@
       report.linked = true;
       gl.useProgram(program); gl.bindVertexArray(gl.createVertexArray());
       gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE);
-      reflectUniforms(); buildControls(); draw();
+      reflectUniforms();
+      for (const name of Object.keys(settings.uniforms)) if (!uniforms.has(name)) warn(`Project override ${name} is not active in the compiled shader; no value was uploaded.`);
+      buildControls(); draw();
     } catch (error) { fail(error); }
   })();
   </script>

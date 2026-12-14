@@ -1,6 +1,6 @@
 ---
 name: koryao-shader-studio
-description: Find, inspect, export, adapt and preview GLSL shaders from a pinned 1000-work GLSL Studies collection. Use for procedural materials, generative art, animated WebGL backgrounds, shader visual references, shader integration, or Chinese requests for 着色器、程序化材质、齿轮、体积雾、玻璃、岩石 and related visual effects. Provides a model-neutral CLI and optional MCP/function-call bridge for hosts running Opus, Astra, DeepSeek or other models.
+description: Find, inspect, export, edit and render GLSL shaders from a pinned 1000-work GLSL Studies collection. Use for procedural materials, generative art, animated WebGL backgrounds, shader visual references, PNG previews, shader integration, or Chinese requests for 着色器、程序化材质、齿轮、极光、虹彩、玻璃、岩石 and related visual effects. Provides a model-neutral CLI and MCP/function-call bridge for hosts running Opus, Astra, DeepSeek or other models.
 ---
 
 # KORYAO Shader Studio
@@ -9,7 +9,7 @@ Turn a visual request into an attributed, editable shader project. Use the bundl
 
 ## Start here
 
-Resolve `<skill>` to the directory containing this file. Python 3.10+ is required; the core has no third-party Python dependencies. Run commands as argument lists where possible, quoting filesystem paths for the host shell.
+Resolve `<skill>` to the directory containing this file. Python 3.10+ is required; source, editing and build tools use only the standard library. Automatic PNG rendering additionally requires Playwright and its Chromium binary in the same Python environment. Run commands as argument lists where possible, quoting filesystem paths for the host shell.
 
 ```bash
 python3 "<skill>/scripts/shader_tool.py" doctor
@@ -27,17 +27,21 @@ Sources are read from a colocated full checkout, `--source-root /absolute/source
 2. **Find candidates.** Search a concrete visual/material phrase in Chinese or English; inspect two to five relevant entries. Choose by visible structure and runtime requirements, not title alone. Original preview links can guide selection when accessible.
 3. **Check the contract.** Inspect uniforms, defaults, aspect ratio, runtime notes, dependencies and `render_policy`. There are 653 numbered studies and 347 showcases. Most are single pass; some require explicit limitations or another host.
 4. **Export outside the skill and source checkout.** Choose a new or empty project folder. Keep the source snapshot immutable. Preserve the exported license, credit and third-party notices.
-5. **Adapt only when requested.** Edit the project's `main.frag`, starting with the smallest changes that produce the desired appearance. Match uniform types exactly. Keep algorithm changes, palette changes and host changes distinguishable. An exact-copy request must retain source bytes.
-6. **Build and verify.** Regenerate `index.html` after source edits. Run the compiler when available, then open the viewer in a real WebGL2 browser and inspect the actual frame and report. Iterate on concrete compile errors, empty frames or visual mismatches.
+5. **Adapt only when requested.** Read the exported project, then use `project-update` or `shader_project_update` with its current source SHA-256. This saves the previous source and metadata before writing. Start with the smallest change that produces the desired appearance. Store dimensions, time and user uniform overrides in project settings so a rebuild preserves them. Match uniform types exactly. An exact-copy request must retain source bytes.
+6. **Build and verify.** Regenerate `index.html` after source edits, or use `render`, which builds and captures a fixed frame. Run the compiler when available, render in real WebGL2 and inspect the PNG and report. Iterate on concrete compile errors, empty frames or visual mismatches. Report unavailable browser execution as `not_run`.
 7. **Deliver the artifact and evidence.** Link the real file/project, identify the original shader and pinned commit, summarize modifications and report the checks actually performed. State unresolved host/input requirements clearly.
 
 ```bash
 python3 "<skill>/scripts/shader_tool.py" export mechanical/02 --out "/absolute/projects/gear-study"
+python3 "<skill>/scripts/shader_tool.py" project-read "/absolute/projects/gear-study"
 python3 "<skill>/scripts/shader_tool.py" build "/absolute/projects/gear-study"
 python3 "<skill>/scripts/shader_tool.py" validate "/absolute/projects/gear-study/main.frag"
+python3 "<skill>/scripts/shader_tool.py" render "/absolute/projects/gear-study" --out "/absolute/projects/gear-frame" --width 640 --height 640 --time 1.2
 ```
 
-`export` includes `main.frag`, project metadata, original attribution, and required pass sources. Hosted studies also include an audited `library.glsl`; a module library is not necessarily a standalone fragment. `build` produces an offline HTML viewer with playback, supported parameter controls and PNG download. It does not render a PNG or encode an MP4 by itself.
+`export` includes `main.frag`, project metadata, original attribution, and required pass sources. Hosted studies also include an audited `library.glsl`; a module library is not necessarily a standalone fragment. `build` produces an offline HTML viewer with playback, supported parameter controls and PNG download. `render` writes an actual `preview.png` and `render-report.json` in a new or empty directory outside the project. It never installs a browser automatically and does not encode MP4.
+
+For editing, read [project-editing.md](references/project-editing.md). `project-update` requires a fresh source hash; on `stale_project_hash`, read the current project and reconcile the change. Do not blindly retry using a new hash. History snapshots preserve previous bytes but are not a substitute for backing up the project. Render size/time overrides affect that capture only; use project settings for persistent changes.
 
 ## Runtime decisions
 
@@ -63,7 +67,7 @@ For an image, export/capture actual pixels at the requested dimensions. For a vi
 
 Read [clients.md](references/clients.md) when installing into a different host or connecting MCP/function calls. Transfer the **whole skill folder**, not only this Markdown file.
 
-The optional stdio MCP server exposes seven tools: `shader_stats`, `shader_search`, `shader_inspect`, `shader_export`, `shader_build`, `shader_validate`, `shader_doctor`. Its workspace setting confines model-selected project paths. It runs the same Python core as the CLI. Function schemas and a one-shot JSON bridge support hosts that provide function calling instead of native Skills or MCP.
+The stdio MCP server exposes ten tools: `shader_stats`, `shader_search`, `shader_inspect`, `shader_export`, `shader_project_read`, `shader_project_update`, `shader_build`, `shader_render`, `shader_validate`, `shader_doctor`. Its workspace setting confines model-selected project and capture paths. A tool-only client can read and edit GLSL, build, and request PNG evidence through this interface; the host must have the optional browser dependency for rendering. Function schemas and a one-shot JSON bridge run the same core.
 
 No provider API key or model request is part of this package. A chat-only model cannot execute these tools by reading the instructions. Actual Opus/Astra/DeepSeek client behavior must be tested in the chosen host; the package does not promise identical model decisions.
 

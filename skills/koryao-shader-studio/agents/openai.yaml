@@ -1,4 +1,14 @@
 interface:
-  display_name: "KORYAO Shader Studio"
-  short_description: "检索千款 GLSL 着色器，导出源码、制作预览，并供不同模型通过 Skill 或 MCP 调用"
-  default_prompt: "Use $koryao-shader-studio to find suitable GLSL studies, build an attributed local preview, and report the checks actually performed."
+  display_name: KORYAO Shader Studio
+  short_description: 检索千款 GLSL 着色器，导出源码、制作预览，并供不同模型通过 Skill 或 MCP 调用
+  default_prompt: Use $koryao-shader-studio to find suitable GLSL studies, build an
+    attributed local preview, and report the checks actually performed.
+  icon_small: assets/icon.svg
+  icon_large: assets/icon.svg
+policy:
+  products:
+  - chatgpt
+  - codex
+  - api
+  - atlas
+  allow_implicit_invocation: true

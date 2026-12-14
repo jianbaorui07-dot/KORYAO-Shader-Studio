@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Local GLSL tools: stdio MCP, function schemas, and one-shot JSON calls.
 
-Python 3.10+, standard library only. Supported MCP revisions:
+Python 3.10+, standard-library core with optional Playwright for rendering. Supported MCP revisions:
 2026-07-28 (per-request metadata), 2025-11-25 and 2025-03-26
 (initialize handshake). Only synchronous tools are advertised.
 """
@@ -11,7 +11,9 @@ from __future__ import annotations
 import argparse
 from contextlib import redirect_stdout
 import json
+import math
 from pathlib import Path
+import re
 import sys
 from typing import Any
 
@@ -19,7 +21,7 @@ from typing import Any
 MODERN_VERSION = "2026-07-28"
 LEGACY_VERSIONS = ("2025-11-25", "2025-03-26")
 SUPPORTED_VERSIONS = (MODERN_VERSION,) + LEGACY_VERSIONS
-SERVER_INFO = {"name": "koryao-shader-studio", "version": "1.0.0"}
+SERVER_INFO = {"name": "koryao-shader-studio", "version": "1.1.0"}
 VERSION_KEY = "io.modelcontextprotocol/protocolVersion"
 CAPABILITIES_KEY = "io.modelcontextprotocol/clientCapabilities"
 CLIENT_INFO_KEY = "io.modelcontextprotocol/clientInfo"
@@ -36,6 +38,27 @@ def _schema(properties: dict[str, Any], required: tuple[str, ...] = ()) -> dict[
 
 def _string(description: str) -> dict[str, Any]:
     return {"type": "string", "minLength": 1, "description": description}
+
+
+SETTINGS_SCHEMA = _schema({
+    "width": {"type": "integer", "minimum": 1, "maximum": 4096},
+    "height": {"type": "integer", "minimum": 1, "maximum": 4096},
+    "time": {"type": "number", "minimum": 0, "maximum": 86400},
+    "uniforms": {
+        "type": "object", "maxProperties": 64,
+        "propertyNames": {"pattern": "^[A-Za-z_][A-Za-z0-9_]*$", "maxLength": 64},
+        "additionalProperties": {"anyOf": [
+            {"type": "number"}, {"type": "boolean"},
+            {"type": "array", "items": {"type": "number"},
+             "minItems": 1, "maxItems": 16}]},
+        "description": "User uniform overrides. Replaces the previous override map. "
+                       "Time, resolution, channels and receiver controls are runtime-owned."
+    }
+})
+SETTINGS_SCHEMA["description"] = (
+    "Persistent preview settings. Supplied top-level keys are merged; width and height "
+    "must be supplied together. uniforms replaces the prior override map; {} clears it."
+)
 
 
 TOOLS = [
@@ -61,11 +84,41 @@ TOOLS = [
          "shader_id": _string("Exact shader ID returned by shader_search."),
          "output_dir": _string("Destination path, relative to the workspace or absolute inside it.")
      }, ("shader_id", "output_dir"))},
+    {"name": "shader_project_read",
+     "description": "Read an exported project's current GLSL, source SHA-256, revision, "
+                    "settings and build state before editing it.",
+     "inputSchema": _schema({
+         "project_dir": _string("Existing exported project inside the workspace.")
+     }, ("project_dir",))},
+    {"name": "shader_project_update",
+     "description": "Save edited GLSL or persistent settings in an exported project. "
+                    "Requires the current source SHA-256, saves a previous-version snapshot, "
+                    "and marks HTML/validation stale. It does not compile or render.",
+     "inputSchema": _schema({
+         "project_dir": _string("Existing exported project inside the workspace."),
+         "expected_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$",
+                             "description": "Current source_sha256 from shader_project_read."},
+         "fragment_source": {"type": "string", "minLength": 1, "maxLength": 2097152,
+                             "description": "Complete replacement main.frag text, at most 2 MiB UTF-8."},
+         "settings": SETTINGS_SCHEMA
+     }, ("project_dir", "expected_sha256"))},
     {"name": "shader_build",
      "description": "Build a local shader project inside the configured workspace.",
      "inputSchema": _schema({
          "project_dir": _string("Project directory inside the workspace.")
      }, ("project_dir",))},
+    {"name": "shader_render",
+     "description": "Render one fixed-time PNG from an exported project in real Chromium/WebGL2 "
+                    "and save a source-bound JSON report. Requires installed Playwright/Chromium; "
+                    "unavailable execution is not_run. Size/time overrides affect this capture only.",
+     "inputSchema": _schema({
+         "project_dir": _string("Existing exported project inside the workspace."),
+         "output_dir": _string("New or empty evidence directory inside the workspace, outside the project."),
+         "width": {"type": "integer", "minimum": 1, "maximum": 4096},
+         "height": {"type": "integer", "minimum": 1, "maximum": 4096},
+         "time": {"type": "number", "minimum": 0, "maximum": 86400},
+         "timeout": {"type": "integer", "minimum": 1, "maximum": 300, "default": 90}
+     }, ("project_dir", "output_dir"))},
     {"name": "shader_validate",
      "description": "Validate a fragment shader file inside the configured workspace.",
      "inputSchema": _schema({
@@ -147,24 +200,73 @@ def _tool_result(value: Any, is_error: bool = False) -> dict[str, Any]:
 def _validate_arguments(name: str, arguments: Any) -> None:
     if not isinstance(name, str) or name not in TOOL_SCHEMAS:
         raise UnknownTool("UNKNOWN_TOOL", "Unknown shader tool.", {"name": name})
-    if not isinstance(arguments, dict):
-        raise ArgumentError("INVALID_ARGUMENTS", "arguments must be a JSON object.")
-    schema = TOOL_SCHEMAS[name]
-    unknown = sorted(set(arguments) - set(schema["properties"]))
-    missing = sorted(set(schema["required"]) - set(arguments))
-    if unknown or missing:
-        raise ArgumentError("INVALID_ARGUMENTS", "Tool argument names do not match the schema.",
-                            {"unknown": unknown, "missing": missing})
-    for key, value in arguments.items():
-        rule = schema["properties"][key]
-        kind = rule["type"]
-        valid = ((kind == "string" and isinstance(value, str) and bool(value.strip()))
-                 or (kind == "integer" and type(value) is int
-                     and rule["minimum"] <= value <= rule["maximum"])
-                 or (kind == "boolean" and type(value) is bool))
-        if not valid:
-            raise ArgumentError("INVALID_ARGUMENTS", f"Invalid value for {key}.",
-                                {"argument": key, "expected": rule})
+    _validate_value(arguments, TOOL_SCHEMAS[name], "arguments")
+    paired = arguments.get("settings", {}) if name == "shader_project_update" else arguments
+    if ("width" in paired) != ("height" in paired):
+        raise ArgumentError("INVALID_ARGUMENTS", "width and height must be supplied together.")
+    if name == "shader_project_update" and not {"fragment_source", "settings"}.intersection(arguments):
+        raise ArgumentError("INVALID_ARGUMENTS", "Supply fragment_source, settings, or both.")
+
+
+def _validate_value(value: Any, rule: dict[str, Any], path: str) -> None:
+    """Validate the JSON-schema subset used by these fixed local tool declarations."""
+    def fail(message: str) -> None:
+        raise ArgumentError("INVALID_ARGUMENTS", f"{path}: {message}", {"argument": path})
+
+    if "anyOf" in rule:
+        for candidate in rule["anyOf"]:
+            try:
+                _validate_value(value, candidate, path)
+                return
+            except ArgumentError:
+                pass
+        fail("must be a finite number, boolean, or numeric vector.")
+    kind = rule.get("type")
+    if kind == "object":
+        if not isinstance(value, dict) or any(not isinstance(key, str) for key in value):
+            fail("must be an object with string keys.")
+        properties = rule.get("properties", {})
+        missing = sorted(set(rule.get("required", [])) - set(value))
+        unknown = sorted(set(value) - set(properties))
+        additional = rule.get("additionalProperties", True)
+        if missing or (unknown and additional is False):
+            fail(f"unknown keys {unknown if additional is False else []}; missing keys {missing}.")
+        if len(value) > rule.get("maxProperties", math.inf):
+            fail("contains too many properties.")
+        for key, item in value.items():
+            name_rule = rule.get("propertyNames", {})
+            pattern = name_rule.get("pattern")
+            if len(key) > name_rule.get("maxLength", math.inf) or (pattern and re.fullmatch(pattern, key) is None):
+                fail(f"invalid property name {key!r}.")
+            subrule = properties.get(key, additional if isinstance(additional, dict) else None)
+            if subrule is not None:
+                _validate_value(item, subrule, f"{path}.{key}")
+    elif kind == "array":
+        if not isinstance(value, list) or not rule.get("minItems", 0) <= len(value) <= rule.get("maxItems", math.inf):
+            fail("must be a numeric vector with a supported length.")
+        for index, item in enumerate(value):
+            _validate_value(item, rule["items"], f"{path}[{index}]")
+    elif kind == "string":
+        if not isinstance(value, str) or not value.strip():
+            fail("must be a nonempty string.")
+        if not rule.get("minLength", 0) <= len(value) <= rule.get("maxLength", math.inf):
+            fail("string length is outside the supported range.")
+        if "pattern" in rule and re.fullmatch(rule["pattern"], value) is None:
+            fail("string format does not match the schema.")
+    elif kind in ("number", "integer"):
+        try:
+            finite = type(value) in (int, float) and math.isfinite(value)
+        except OverflowError:
+            finite = False
+        if not finite or (kind == "integer" and type(value) is not int):
+            fail(f"must be a finite {kind}.")
+        if not rule.get("minimum", -math.inf) <= value <= rule.get("maximum", math.inf):
+            fail("number is outside the supported range.")
+    elif kind == "boolean":
+        if type(value) is not bool:
+            fail("must be a boolean.")
+    else:
+        raise RuntimeError(f"Unsupported internal schema type: {kind}")
 
 
 class ToolRunner:
@@ -182,13 +284,17 @@ class ToolRunner:
     def _local_path(self, value: str) -> str:
         try:
             path = Path(value).expanduser()
-            path = (path if path.is_absolute() else self.workspace / path).resolve()
-            path.relative_to(self.workspace)
+            path = path if path.is_absolute() else self.workspace / path
+            resolved = path.resolve()
+            resolved.relative_to(self.workspace)
         except (OSError, RuntimeError, ValueError) as exc:
             raise ArgumentError(
                 "PATH_OUTSIDE_WORKSPACE",
                 "Project paths must resolve inside the configured workspace.",
                 {"path": value, "workspace": str(self.workspace)}) from exc
+        if any(part.is_symlink() for part in (path, *path.parents)):
+            raise ArgumentError("PATH_SYMLINK", "Project paths must not traverse symbolic links.",
+                                {"path": value})
         return str(path)
 
     def call(self, name: str, arguments: Any) -> Any:
@@ -210,7 +316,8 @@ class ToolRunner:
 def invoke(runner: ToolRunner, name: Any, arguments: Any,
            rpc_version: str | None = None) -> dict[str, Any]:
     try:
-        return _tool_result(runner.call(name, arguments))
+        value = runner.call(name, arguments)
+        return _tool_result(value, isinstance(value, dict) and value.get("status") in ("failed", "not_run"))
     except UnknownTool as exc:
         if rpc_version is not None:
             raise RPCError(-32602, exc.message, exc.details) from exc

@@ -2,10 +2,13 @@
 from __future__ import annotations
 
 from collections import Counter
+from contextlib import contextmanager
 import copy
 import difflib
 import hashlib
+import importlib.util
 import json
+import math
 import os
 from pathlib import Path, PurePosixPath
 import re
@@ -20,6 +23,11 @@ SKILL_ROOT = Path(__file__).resolve().parent.parent
 VIEWER_MARKER = "KORYAO_SHADER_STUDIO_VIEWER v1"
 MAX_SOURCE_BYTES = 4 * 1024 * 1024
 MAX_FRAGMENT_BYTES = 2 * 1024 * 1024
+MAX_PROJECT_BYTES = 1024 * 1024
+MAX_SETTINGS_BYTES = 16 * 1024
+MAX_PROJECT_UNIFORMS = 64
+GENERATOR = "koryao-shader-studio/1.1.0"
+SUPPORTED_GENERATORS = {"koryao-shader-studio/1.0.0", GENERATOR}
 
 
 class ShaderError(Exception):
@@ -79,6 +87,7 @@ SYNONYMS = {
     "毛发": "fur hair fibres", "火焰": "fire flame thermal combustion",
     "烟": "smoke volumes", "粒子": "particle particles vfx",
     "特效": "vfx effect", "霓虹": "neon emission glow",
+    "极光": "aurora auroral volumes", "虹彩": "iridescent iridescence",
     "太空": "space astronomy star", "宇宙": "astronomy cosmic space",
     "细胞": "cell cells microscopic", "微观": "microscopic micro",
     "声波": "sound wave resonance", "声音": "sound resonance",
@@ -171,7 +180,7 @@ class ShaderLibrary:
 
     def stats(self):
         values = list(self.entries.values())
-        return {"skill": "koryao-shader-studio", "version": "1.0.0", "total": len(values), "families": dict(Counter(x["family"] for x in values)), "collections": dict(sorted(Counter(x["collection"] for x in values).items())), "render_policies": dict(Counter(x["render_policy"] for x in values)), "source_commit": self.commit, "source_tree": self.catalog["tree"], "preview_claim": "Catalogued availability is not a claim that every shader was rendered or visually reviewed."}
+        return {"skill": "koryao-shader-studio", "version": "1.1.0", "total": len(values), "families": dict(Counter(x["family"] for x in values)), "collections": dict(sorted(Counter(x["collection"] for x in values).items())), "render_policies": dict(Counter(x["render_policy"] for x in values)), "source_commit": self.commit, "source_tree": self.catalog["tree"], "preview_claim": "Catalogued availability is not a claim that every shader was rendered or visually reviewed."}
 
     def search(self, query, limit=8, kind=None, collection=None):
         if not isinstance(query, str) or not query.strip():
@@ -231,11 +240,18 @@ class ShaderLibrary:
             raise ShaderError("library_assembly_mismatch", "The assembled library does not match the audited upstream assembly.")
         return data
 
-    def _output_path(self, value):
-        path = Path(value).expanduser().resolve()
-        for protected in (SKILL_ROOT.resolve(), self.source_root, self.cache_dir):
+    def _output_path(self, value, symlink_code="output_symlink"):
+        raw = Path(value).expanduser().absolute()
+        symlink = next((part for part in (raw, *raw.parents) if part.is_symlink()), None)
+        try:
+            path = raw.resolve()
+        except (OSError, RuntimeError) as error:
+            raise ShaderError(symlink_code if symlink else "invalid_output_path", "The output path cannot be resolved safely.", str(raw)) from error
+        for protected in (SKILL_ROOT.resolve(), self.source_root, self.cache_dir.parent.resolve(), self.cache_dir.resolve()):
             if protected and _under(path, protected):
                 raise ShaderError("protected_output", "Export work into a separate project directory, outside the skill, pinned source and cache.", str(path))
+        if symlink is not None:
+            raise ShaderError(symlink_code, "Project and output paths must not traverse symlinks.", str(symlink))
         return path
 
     def export(self, shader_id, output_dir):
@@ -251,7 +267,7 @@ class ShaderLibrary:
             dest = "passes/" + PurePosixPath(dependency).name
             contents[dest] = self.read_source(dependency)
             dependency_map[dependency] = dest
-        project = {"schema_version": 1, "generator": "koryao-shader-studio/1.0.0", "id": shader_id, "source_commit": self.commit, "upstream_blob_sha": entry["source_blob_sha"], "source_url": self._source_url(entry["source_path"]), "backup_repository": self.catalog["backup_repository"], "render_policy": entry["render_policy"], "runtime_notes": entry.get("runtime_notes", []), "library_kind": entry.get("library_recipe", {}).get("kind"), "dependencies": dependency_map, "validation": {"source_hash_verified": True, "shader_compile": "not_run", "browser_render": "not_run", "visual_review": "not_run"}}
+        project = {"schema_version": 1, "generator": GENERATOR, "id": shader_id, "source_commit": self.commit, "upstream_blob_sha": entry["source_blob_sha"], "source_url": self._source_url(entry["source_path"]), "backup_repository": self.catalog["backup_repository"], "render_policy": entry["render_policy"], "runtime_notes": entry.get("runtime_notes", []), "library_kind": entry.get("library_recipe", {}).get("kind"), "dependencies": dependency_map, "revision": 0, "settings": {}, "current_fragment_sha256": hashlib.sha256(contents["main.frag"]).hexdigest(), "modified_from_upstream": False, "html_stale": True, "validation": {"source_hash_verified": True, "shader_compile": "not_run", "browser_render": "not_run", "visual_review": "not_run"}}
         contents["project.json"] = (json.dumps(project, ensure_ascii=False, indent=2) + "\n").encode()
         output.mkdir(parents=True, exist_ok=True)
         for relative, data in contents.items():
@@ -259,49 +275,276 @@ class ShaderLibrary:
         return {"status": "exported", "project_dir": str(output), "id": shader_id, "files": sorted(contents), "render_policy": entry["render_policy"], "runtime_notes": entry.get("runtime_notes", []), "next_step": "build" if entry["render_policy"] not in {"requires_multipass", "known_input_issue"} else "Provide the documented host inputs; the default single-pass viewer refuses this item."}
 
     def _project(self, project_dir):
-        output = self._output_path(project_dir)
-        file = output / "project.json"
-        if file.is_symlink() or not file.is_file() or file.stat().st_size > 1024 * 1024:
-            raise ShaderError("invalid_project", "A project.json created by shader export is required.")
+        output = self._output_path(project_dir, symlink_code="project_symlink")
+        data = self._project_file(output, "project.json", MAX_PROJECT_BYTES, "invalid_project")
         try:
-            project = json.loads(file.read_text(encoding="utf-8"))
+            project = json.loads(data.decode("utf-8"))
         except (ValueError, OSError) as error:
             raise ShaderError("invalid_project", "Cannot read project.json.") from error
         if not isinstance(project, dict):
             raise ShaderError("invalid_project", "project.json must contain an object created by shader export.")
-        if project.get("generator") != "koryao-shader-studio/1.0.0" or project.get("source_commit") != self.commit:
+        if not isinstance(project.get("generator"), str) or project["generator"] not in SUPPORTED_GENERATORS or project.get("source_commit") != self.commit or type(project.get("schema_version")) is not int or project["schema_version"] != 1:
             raise ShaderError("project_version_mismatch", "The project must use this skill's pinned source version.")
+        if type(project.get("revision", 0)) is not int or project.get("revision", 0) < 0:
+            raise ShaderError("invalid_project", "The project revision must be a nonnegative integer.")
         entry = self._entry(project.get("id"))
         return output, project, entry
 
-    def build(self, project_dir):
-        output, project, entry = self._project(project_dir)
-        if entry["render_policy"] in {"requires_multipass", "known_input_issue"}:
-            raise ShaderError("unsupported_default_preview", "This shader requires a separate host or missing input; a fake single-pass preview will not be generated.", {"id": entry["id"], "render_policy": entry["render_policy"], "notes": entry.get("runtime_notes", [])})
-        fragment = (output / "main.frag").resolve()
-        if not _under(fragment, output) or not fragment.is_file() or fragment.stat().st_size > MAX_FRAGMENT_BYTES:
-            raise ShaderError("invalid_fragment", "main.frag must be a local fragment inside the project, smaller than 2 MiB.")
-        data = fragment.read_bytes()
+    @staticmethod
+    def _project_file(output, name, limit, code):
+        path = output / name
+        if path.is_symlink() or not _under(path.resolve(), output) or not path.is_file() or path.stat().st_size > limit:
+            raise ShaderError(code, name + " must be a regular file inside the exported project, no larger than " + str(limit) + " bytes.")
+        try:
+            with path.open("rb") as handle:
+                data = handle.read(limit + 1)
+        except OSError as error:
+            raise ShaderError(code, "Cannot read " + name + ".") from error
+        if len(data) > limit:
+            raise ShaderError(code, name + " exceeds the supported size limit.")
+        return data
+
+    def _fragment(self, output):
+        data = self._project_file(output, "main.frag", MAX_FRAGMENT_BYTES, "invalid_fragment")
         try:
             text = data.decode("utf-8")
         except UnicodeDecodeError as error:
             raise ShaderError("invalid_fragment", "Shader source must be UTF-8 text.") from error
-        modified = git_blob_sha(data) != entry["source_blob_sha"]
-        payload = {"entry": entry, "fragment": text, "modified": modified, "source_url": self._source_url(entry["source_path"])}
-        encoded = json.dumps(payload, ensure_ascii=False).replace("<", "\\u003c")
-        template = (SKILL_ROOT / "assets/viewer.html").read_text(encoding="utf-8")
-        if template.count("__KORYAO_PAYLOAD_JSON__") != 1:
-            raise ShaderError("bad_viewer_template", "The viewer template must contain one payload marker.")
+        return data, text
+
+    @staticmethod
+    def _finite_number(value):
+        try:
+            return type(value) in (int, float) and math.isfinite(value)
+        except OverflowError:
+            return False
+
+    def _settings(self, value, entry):
+        if not isinstance(value, dict) or set(value) - {"width", "height", "time", "uniforms"}:
+            raise ShaderError("invalid_settings", "settings accepts only width, height, time and uniforms.")
+        if ("width" in value) != ("height" in value):
+            raise ShaderError("invalid_settings", "Provide width and height together.")
+        for name in ("width", "height"):
+            if name in value and (type(value[name]) is not int or not 1 <= value[name] <= 4096):
+                raise ShaderError("invalid_settings", name + " must be an integer from 1 to 4096.")
+        if "time" in value and (not self._finite_number(value["time"]) or not 0 <= value["time"] <= 86400):
+            raise ShaderError("invalid_settings", "time must be a finite number from 0 to 86400 seconds.")
+        overrides = value.get("uniforms", {})
+        if not isinstance(overrides, dict) or len(overrides) > MAX_PROJECT_UNIFORMS:
+            raise ShaderError("invalid_settings", "uniforms must be an object with at most 64 entries.")
+        reserved = {"resolution", "uresolution", "iresolution", "time", "utime", "itime", "itimedelta", "iframerate", "iframe", "imouse", "idate", "receiver", "hasreceiver", "ureceiver", "uhasreceiver"}
+        declared = entry.get("declared_uniforms", {})
+        for name, uniform in overrides.items():
+            if not isinstance(name, str) or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,63}", name) or name.startswith("gl_") or name in {"__proto__", "prototype", "constructor"}:
+                raise ShaderError("invalid_settings", "Uniform names must be GLSL identifiers of at most 64 characters.")
+            normalized = name.replace("_", "").lower()
+            if normalized in reserved or normalized.startswith(("ichannel", "uchannel")) or "sampler" in str(declared.get(name, "")).lower():
+                raise ShaderError("reserved_uniform", "This uniform is controlled by the viewer's runtime contract; use dimensions/time settings or a separate host for external inputs.", {"uniform": name})
+            if isinstance(uniform, list):
+                valid = 1 <= len(uniform) <= 16 and all(self._finite_number(component) for component in uniform)
+            else:
+                valid = type(uniform) is bool or self._finite_number(uniform)
+            if not valid:
+                raise ShaderError("invalid_settings", "Uniform values must be finite numbers, booleans, or numeric vectors with 1 to 16 components.", {"uniform": name})
+        if len(json.dumps(value, ensure_ascii=False, allow_nan=False).encode("utf-8")) > MAX_SETTINGS_BYTES:
+            raise ShaderError("invalid_settings", "settings must fit within 16 KiB of UTF-8 JSON.")
+        return copy.deepcopy(value)
+
+    def _effective_settings(self, project, entry):
+        overrides = self._settings(project.get("settings", {}), entry)
+        numbered = entry["family"] in {"numbered", "study"}
+        aspect = entry.get("aspect_ratio", [4, 3] if numbered else [16, 9])
+        defaults = {"width": 320, "height": max(1, round(320 * aspect[1] / aspect[0])), "time": entry.get("defaults", {}).get("uTime" if numbered else "iTime", 1.2 if numbered else 0), "uniforms": {}}
+        defaults.update(overrides)
+        return defaults
+
+    @staticmethod
+    def _settings_sha256(settings):
+        return hashlib.sha256(json.dumps(settings, ensure_ascii=True, sort_keys=True, separators=(",", ":"), allow_nan=False).encode("utf-8")).hexdigest()
+
+    @staticmethod
+    def _unvalidated(modified):
+        return {"source_hash_verified": not modified, "shader_compile": "not_run", "browser_render": "not_run", "visual_review": "not_run"}
+
+    def _html_stale(self, output, project, source_sha256, settings):
         target = output / "index.html"
-        if target.is_symlink() or (target.exists() and VIEWER_MARKER not in target.read_text(encoding="utf-8", errors="replace")[:4096]):
-            raise ShaderError("existing_html", "Refusing to replace an unrelated index.html.")
-        html = "<!-- " + VIEWER_MARKER + " -->\n" + template.replace("__KORYAO_PAYLOAD_JSON__", encoded)
-        _write_atomic(target, html.encode("utf-8"))
-        project["current_fragment_sha256"] = hashlib.sha256(data).hexdigest()
-        project["modified_from_upstream"] = modified
-        project["validation"] = {"source_hash_verified": not modified, "shader_compile": "not_run", "browser_render": "not_run", "visual_review": "not_run"}
-        _write_atomic(output / "project.json", (json.dumps(project, ensure_ascii=False, indent=2) + "\n").encode())
-        return {"status": "built", "html": str(target), "file_url": target.as_uri(), "id": entry["id"], "modified_from_upstream": modified, "render_policy": entry["render_policy"], "runtime_notes": entry.get("runtime_notes", []), "validation": project["validation"], "next_step": "Open index.html in a WebGL2 browser and inspect window.__KORYAO_SHADER_REPORT__. A generated HTML file is not a successful render."}
+        if target.is_symlink() or not target.is_file() or project.get("html_stale", True):
+            return True
+        if project.get("built_fragment_sha256") != source_sha256 or project.get("built_settings_sha256") != self._settings_sha256(settings) or project.get("built_revision") != project.get("revision", 0):
+            return True
+        try:
+            with target.open("rb") as handle:
+                return VIEWER_MARKER.encode("utf-8") not in handle.read(4096)
+        except OSError:
+            return True
+
+    @contextmanager
+    def _project_lock(self, output):
+        lock = output / ".koryao-project.lock"
+        try:
+            descriptor = os.open(lock, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        except FileExistsError as error:
+            raise ShaderError("project_busy", "Another project write is in progress. Retry after it completes; an abandoned .koryao-project.lock must be reviewed before removal.", str(lock)) from error
+        identity = os.fstat(descriptor)
+        try:
+            os.write(descriptor, str(os.getpid()).encode("ascii"))
+            yield
+        finally:
+            os.close(descriptor)
+            try:
+                current = lock.lstat()
+                if (current.st_dev, current.st_ino) == (identity.st_dev, identity.st_ino):
+                    lock.unlink()
+            except FileNotFoundError:
+                pass
+
+    def project_read(self, project_dir):
+        output, project, entry = self._project(project_dir)
+        data, text = self._fragment(output)
+        source_sha256 = hashlib.sha256(data).hexdigest()
+        settings = self._effective_settings(project, entry)
+        modified = git_blob_sha(data) != entry["source_blob_sha"]
+        stale = self._html_stale(output, project, source_sha256, settings)
+        validation = self._unvalidated(modified) if stale or project.get("current_fragment_sha256") != source_sha256 else copy.deepcopy(project.get("validation", self._unvalidated(modified)))
+        return {"status": "read", "project_dir": str(output), "id": entry["id"], "fragment_source": text, "source_sha256": source_sha256, "current_fragment_sha256": source_sha256, "revision": project.get("revision", 0), "settings": copy.deepcopy(project.get("settings", {})), "effective_settings": settings, "metadata": project, "modified_from_upstream": modified, "validation": validation, "html_stale": stale, "build_needed": stale}
+
+    def project_update(self, project_dir, expected_sha256, fragment_source=None, settings=None):
+        if not isinstance(expected_sha256, str) or not re.fullmatch(r"[0-9a-fA-F]{64}", expected_sha256):
+            raise ShaderError("invalid_expected_sha256", "expected_sha256 must be the 64-character source SHA256 from project_read.")
+        if fragment_source is None and settings is None:
+            raise ShaderError("no_update", "Provide fragment_source, settings, or both.")
+        output, _, _ = self._project(project_dir)
+        with self._project_lock(output):
+            output, project, entry = self._project(output)
+            previous_data, _ = self._fragment(output)
+            previous_sha256 = hashlib.sha256(previous_data).hexdigest()
+            if previous_sha256 != expected_sha256.lower():
+                raise ShaderError("stale_project_hash", "main.frag has changed. Read the current project and reapply your edit using its SHA256.", {"expected_sha256": expected_sha256.lower(), "actual_sha256": previous_sha256, "revision": project.get("revision", 0)})
+            data = previous_data
+            if fragment_source is not None:
+                if not isinstance(fragment_source, str):
+                    raise ShaderError("invalid_fragment", "fragment_source must be UTF-8 text.")
+                try:
+                    data = fragment_source.encode("utf-8")
+                except UnicodeEncodeError as error:
+                    raise ShaderError("invalid_fragment", "fragment_source must be valid UTF-8 text.") from error
+                if len(data) > MAX_FRAGMENT_BYTES:
+                    raise ShaderError("invalid_fragment", "fragment_source exceeds the 2 MiB UTF-8 size limit.")
+            updated_settings = self._settings(project.get("settings", {}), entry)
+            if settings is not None:
+                updated_settings.update(self._settings(settings, entry))
+            updated_settings = self._settings(updated_settings, entry)
+            previous_metadata = self._project_file(output, "project.json", MAX_PROJECT_BYTES, "invalid_project")
+            if json.loads(previous_metadata.decode("utf-8")) != project:
+                raise ShaderError("project_changed_during_update", "The project metadata changed during preparation; read it again before editing.")
+            source_sha256 = hashlib.sha256(data).hexdigest()
+            modified = git_blob_sha(data) != entry["source_blob_sha"]
+            updated = copy.deepcopy(project)
+            updated.update({"revision": project.get("revision", 0) + 1, "settings": updated_settings, "current_fragment_sha256": source_sha256, "modified_from_upstream": modified, "html_stale": True, "validation": self._unvalidated(modified)})
+            metadata = (json.dumps(updated, ensure_ascii=False, indent=2, allow_nan=False) + "\n").encode("utf-8")
+            if len(metadata) > MAX_PROJECT_BYTES:
+                raise ShaderError("invalid_project", "Updated project metadata exceeds the 1 MiB size limit.")
+            history = output / ".koryao-history"
+            if history.is_symlink() or (history.exists() and not history.is_dir()) or not _under(history.resolve(), output):
+                raise ShaderError("unsafe_history", "The project history must be a real directory inside the project.")
+            snapshot = None
+            try:
+                history.mkdir(exist_ok=True)
+                snapshot = Path(tempfile.mkdtemp(prefix="r" + str(project.get("revision", 0)).zfill(6) + "-", dir=history))
+                _write_atomic(snapshot / "main.frag", previous_data)
+                _write_atomic(snapshot / "project.json", previous_metadata)
+            except OSError as error:
+                if snapshot is not None:
+                    shutil.rmtree(snapshot, ignore_errors=True)
+                raise ShaderError("snapshot_failed", "Could not snapshot the previous source and metadata; no project files were replaced.") from error
+            if self._fragment(output)[0] != previous_data or self._project_file(output, "project.json", MAX_PROJECT_BYTES, "invalid_project") != previous_metadata:
+                raise ShaderError("project_changed_during_update", "The project changed while its snapshot was prepared; read it again before editing.", {"snapshot_dir": str(snapshot)})
+            try:
+                _write_atomic(output / "main.frag", data)
+                _write_atomic(output / "project.json", metadata)
+            except OSError as error:
+                try:
+                    _write_atomic(output / "main.frag", previous_data)
+                    _write_atomic(output / "project.json", previous_metadata)
+                except OSError as restore_error:
+                    raise ShaderError("project_update_incomplete", "The update and automatic restoration failed. Recover the previous source and metadata from the snapshot.", {"snapshot_dir": str(snapshot), "reason": str(restore_error)}) from error
+                raise ShaderError("project_update_failed", "The update failed and the previous source and metadata were restored.", {"snapshot_dir": str(snapshot)}) from error
+            return {"status": "updated", "project_dir": str(output), "id": entry["id"], "revision": updated["revision"], "previous_sha256": previous_sha256, "source_sha256": source_sha256, "current_fragment_sha256": source_sha256, "snapshot_dir": str(snapshot), "settings": updated_settings, "effective_settings": self._effective_settings(updated, entry), "modified_from_upstream": modified, "validation": updated["validation"], "html_stale": True, "build_needed": True, "next_step": "build"}
+
+    def build(self, project_dir):
+        output, _, _ = self._project(project_dir)
+        with self._project_lock(output):
+            output, project, entry = self._project(output)
+            previous_metadata = self._project_file(output, "project.json", MAX_PROJECT_BYTES, "invalid_project")
+            if json.loads(previous_metadata.decode("utf-8")) != project:
+                raise ShaderError("project_changed_during_build", "The project metadata changed during preparation; build the current project again.")
+            if entry["render_policy"] in {"requires_multipass", "known_input_issue"}:
+                raise ShaderError("unsupported_default_preview", "This shader requires a separate host or missing input; a fake single-pass preview will not be generated.", {"id": entry["id"], "render_policy": entry["render_policy"], "notes": entry.get("runtime_notes", [])})
+            data, text = self._fragment(output)
+            source_sha256 = hashlib.sha256(data).hexdigest()
+            modified = git_blob_sha(data) != entry["source_blob_sha"]
+            settings = self._effective_settings(project, entry)
+            runtime_entry = copy.deepcopy(entry)
+            runtime_entry.setdefault("defaults", {}).update(settings["uniforms"])
+            runtime_entry["defaults"]["uTime" if entry["family"] in {"numbered", "study"} else "iTime"] = settings["time"]
+            runtime_entry["aspect_ratio"] = [settings["width"], settings["height"]]
+            payload = {"entry": runtime_entry, "fragment": text, "modified": modified, "source_url": self._source_url(entry["source_path"]), "settings": settings, "source_sha256": source_sha256, "revision": project.get("revision", 0)}
+            encoded = json.dumps(payload, ensure_ascii=False, allow_nan=False).replace("<", "\\u003c")
+            template = (SKILL_ROOT / "assets/viewer.html").read_text(encoding="utf-8")
+            if template.count("__KORYAO_PAYLOAD_JSON__") != 1:
+                raise ShaderError("bad_viewer_template", "The viewer template must contain one payload marker.")
+            target = output / "index.html"
+            if target.is_symlink() or (target.exists() and not target.is_file()):
+                raise ShaderError("existing_html", "Refusing to replace an unrelated index.html.")
+            if target.exists():
+                with target.open("rb") as handle:
+                    if VIEWER_MARKER.encode("utf-8") not in handle.read(4096):
+                        raise ShaderError("existing_html", "Refusing to replace an unrelated index.html.")
+            html = "<!-- " + VIEWER_MARKER + " -->\n" + template.replace("__KORYAO_PAYLOAD_JSON__", encoded)
+            if self._fragment(output)[0] != data or self._project_file(output, "project.json", MAX_PROJECT_BYTES, "invalid_project") != previous_metadata:
+                raise ShaderError("project_changed_during_build", "The project changed while its viewer was built. Build the current project again.")
+            _write_atomic(target, html.encode("utf-8"))
+            project.update({"current_fragment_sha256": source_sha256, "modified_from_upstream": modified, "built_fragment_sha256": source_sha256, "built_settings_sha256": self._settings_sha256(settings), "built_revision": project.get("revision", 0), "html_stale": False, "validation": self._unvalidated(modified)})
+            _write_atomic(output / "project.json", (json.dumps(project, ensure_ascii=False, indent=2, allow_nan=False) + "\n").encode("utf-8"))
+            return {"status": "built", "html": str(target), "file_url": target.as_uri(), "id": entry["id"], "source_sha256": source_sha256, "revision": project.get("revision", 0), "settings": settings, "html_stale": False, "build_needed": False, "modified_from_upstream": modified, "render_policy": entry["render_policy"], "runtime_notes": entry.get("runtime_notes", []), "validation": project["validation"], "next_step": "Run shader_render or open index.html in a WebGL2 browser and inspect window.__KORYAO_SHADER_REPORT__. A generated HTML file is not a successful render."}
+
+    def render(self, project_dir, output_dir, width=None, height=None, time=None, timeout=90):
+        self._project(project_dir)
+        self._output_path(output_dir)
+        from shader_render import render_project
+        return render_project(self, project_dir, output_dir, width=width, height=height, time=time, timeout=timeout)
+
+    def record_render(self, project_dir, expected_sha256, expected_revision, expected_settings_sha256, report_path, result):
+        """Record evidence only while it still describes the same project inputs."""
+        output, _, _ = self._project(project_dir)
+        report_file = self._output_path(report_path)
+        if Path(report_path).expanduser().is_symlink() or not report_file.is_file():
+            raise ShaderError("invalid_render_report", "The render report must be a saved regular file outside protected source and cache directories.")
+        with self._project_lock(output):
+            output, project, entry = self._project(output)
+            data, _ = self._fragment(output)
+            source_sha256 = hashlib.sha256(data).hexdigest()
+            settings_sha256 = self._settings_sha256(self._effective_settings(project, entry))
+            if source_sha256 != expected_sha256 or project.get("revision", 0) != expected_revision or settings_sha256 != expected_settings_sha256:
+                return {"recorded": False, "reason": "project_changed", "source_sha256": source_sha256, "revision": project.get("revision", 0)}
+            status = result.get("status")
+            if status not in {"rendered", "failed", "not_run"}:
+                raise ShaderError("invalid_render_report", "The renderer must report rendered, failed, or not_run.")
+            webgl = result.get("webgl") if isinstance(result.get("webgl"), dict) else {}
+            compiled = webgl.get("compiled") is True and webgl.get("linked") is True
+            compile_status = "passed" if compiled else "failed" if webgl.get("compile_attempted") is True else "not_run"
+            png_file = result.get("png_file")
+            png_exists = isinstance(png_file, str) and not Path(png_file).is_symlink() and self._output_path(png_file).is_file()
+            rendered = status == "rendered" and compiled and webgl.get("status") == "ready" and webgl.get("drawn") is True and type(webgl.get("gl_error")) is int and webgl["gl_error"] == 0 and png_exists
+            if status == "rendered" and not rendered:
+                raise ShaderError("invalid_render_report", "A rendered result requires saved PNG evidence and successful WebGL compile, link, and draw results.")
+            validation = self._unvalidated(git_blob_sha(data) != entry["source_blob_sha"])
+            validation["shader_compile"] = "not_run" if status == "not_run" else compile_status
+            validation["browser_render"] = "passed" if rendered else "failed" if status == "failed" and webgl else "not_run"
+            project["validation"] = validation
+            project["last_render"] = {"status": status, "source_sha256": source_sha256, "revision": expected_revision, "settings_sha256": settings_sha256, "report_file": str(report_file), "width": result.get("width"), "height": result.get("height"), "time": result.get("time"), "renderer": result.get("renderer"), "png_file": png_file if rendered else None}
+            _write_atomic(output / "project.json", (json.dumps(project, ensure_ascii=False, indent=2, allow_nan=False) + "\n").encode("utf-8"))
+            return {"recorded": True, "validation": validation}
 
     def validate(self, fragment_path):
         path = Path(fragment_path).expanduser().resolve()
@@ -325,4 +568,4 @@ class ShaderLibrary:
         return {"status": "passed" if result.returncode == 0 else "failed", "checks": checks, "compiler": compiler, "return_code": result.returncode, "log": (result.stdout + result.stderr)[-12000:], "browser_render": "not_run", "visual_review": "not_run"}
 
     def doctor(self):
-        return {"python": sys.version.split()[0], "python_supported": sys.version_info >= (3, 10), "skill_root": str(SKILL_ROOT), "source_root": str(self.source_root) if self.source_root else None, "cache_dir": str(self.cache_dir), "offline": self.offline, "source_commit": self.commit, "indexed_shaders": len(self.entries), "glslangValidator": shutil.which("glslangValidator"), "browser_render": "not_checked", "browser_note": "A command path alone does not establish a working WebGL2 browser; open a generated viewer for real validation.", "model_api_requests": False, "network_use": "Pinned public source downloads only, on cache misses and when offline=false."}
+        return {"python": sys.version.split()[0], "python_supported": sys.version_info >= (3, 10), "skill_root": str(SKILL_ROOT), "source_root": str(self.source_root) if self.source_root else None, "cache_dir": str(self.cache_dir), "offline": self.offline, "source_commit": self.commit, "indexed_shaders": len(self.entries), "glslangValidator": shutil.which("glslangValidator"), "playwright_python": importlib.util.find_spec("playwright") is not None, "browser_render": "not_checked", "browser_note": "A command or package path alone does not establish a working WebGL2 browser; run shader_render or open a generated viewer for real validation.", "model_api_requests": False, "network_use": "Pinned public source downloads only, on cache misses and when offline=false."}

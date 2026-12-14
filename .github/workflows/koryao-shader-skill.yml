@@ -42,6 +42,9 @@ jobs:
       - name: Compile and draw representative works in WebGL2
         run: |
           python tests/shader-skill/test_webgl.py --skill-root "$GITHUB_WORKSPACE/skills/koryao-shader-studio" --source-root "$GITHUB_WORKSPACE" --out "$RUNNER_TEMP/shader-evidence/webgl"
+      - name: Exercise tool-only edits and fixed-frame PNG evidence
+        run: |
+          python tests/shader-skill/test_render_pipeline.py --skill-root "$GITHUB_WORKSPACE/skills/koryao-shader-studio" --source-root "$GITHUB_WORKSPACE" --out "$RUNNER_TEMP/shader-evidence/render-pipeline" --require-browser
       - name: Preserve validation evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

@@ -71,24 +71,6 @@ CASES = (
 )
 
 
-# This temporary DOM fixture selects a smaller real render target before draw().
-# The native lookup is restored immediately after locating the existing select.
-# Generated HTML and its shader payload remain unchanged on disk and on the wire.
-RESOLUTION_FIXTURE = r"""(() => {
-  const nativeLookup = Document.prototype.getElementById;
-  Document.prototype.getElementById = function(id) {
-    const element = nativeLookup.call(this, id);
-    if (this === document && id === 'resolution' && element instanceof HTMLSelectElement) {
-      const option = new Option('CI small render', String(__WIDTH__));
-      element.add(option); element.value = String(__WIDTH__);
-      window.__KORYAO_TEST_RESOLUTION__ = {width: __WIDTH__, configured: true};
-      Document.prototype.getElementById = nativeLookup;
-    }
-    return element;
-  };
-})();"""
-
-
 # Read the actual current program and GPU pixels independently of the viewer's
 # report. gl.finish/readPixels synchronizes submitted work; no mock draw is used.
 CAPTURE = r"""() => {
@@ -145,7 +127,6 @@ CAPTURE = r"""() => {
       renderer: gl.getParameter(extension ? extension.UNMASKED_RENDERER_WEBGL : gl.RENDERER),
       version: gl.getParameter(gl.VERSION), shaders, uniforms, samplers,
       gl_error_before_read: errorBeforeRead, gl_error_after_read: errorAfterRead},
-    fixture: window.__KORYAO_TEST_RESOLUTION__,
     payload_modified: payload.modified, payload_fragment: payload.fragment,
     edition: document.getElementById('edition').textContent,
     injected_script_ran: globalThis.__KORYAO_INJECTED_TEST__ === true,
@@ -295,6 +276,9 @@ async def run_case(browser, library, source_root, projects, artifact_root, origi
         original = (source_root / entry["source_path"]).read_bytes()
         require((project / "main.frag").read_bytes() == original, "Export differs from the pinned source checkout")
         result["source_sha256"] = hashlib.sha256(original).hexdigest()
+        aspect = entry["aspect_ratio"]
+        library.project_update(project, result["source_sha256"], settings={
+            "width": width, "height": max(1, round(width * aspect[1] / aspect[0]))})
         result["build"] = library.build(project)
         require(result["build"]["modified_from_upstream"] is False, "An original export was marked as modified")
         result["checks"].append("real_core_export_build_and_source_identity")
@@ -312,7 +296,6 @@ async def run_case(browser, library, source_root, projects, artifact_root, origi
         page = await context.new_page()
         page.on("console", lambda message: logs.append({"type": message.type, "text": message.text}))
         page.on("pageerror", lambda error: errors.append(str(error)))
-        await page.add_init_script(RESOLUTION_FIXTURE.replace("__WIDTH__", str(width)))
         await page.goto(f"{origin}/{case['name']}/index.html", wait_until="load")
         await wait_for_viewer(page)
         frame, first_pixels = await capture(page, directory, "original", original, width,
@@ -549,7 +532,7 @@ def main():
                "started_utc": datetime.now(timezone.utc).isoformat(),
                "skill_root": str(arguments.skill_root), "source_root": str(arguments.source_root),
                "test_framebuffer_width": arguments.width,
-               "resolution_fixture": "DOM option selected before first draw; no WebGL or shader mocks",
+               "resolution_fixture": "Persistent project dimensions set before build; no WebGL or shader mocks",
                "visual_match": "not_tested", "scope": "Eight original sources; sampled real runtime behavior only",
                "planned_cases": [{"id": case["id"], "purpose": case["purpose"]} for case in CASES], "cases": []}
     write_json(arguments.out / "results.json", summary)

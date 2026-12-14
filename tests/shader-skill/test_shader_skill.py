@@ -17,11 +17,13 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 
 PIN = "fbd8580b87b6b29578f3a4a0f9249128a7de64c9"
@@ -33,6 +35,7 @@ CONTACT_FIELD = "showcases/foliage/fn-226-foliageSampleContact"
 TOOL_NAMES = {
     "shader_stats", "shader_search", "shader_inspect", "shader_export",
     "shader_build", "shader_validate", "shader_doctor",
+    "shader_project_read", "shader_project_update", "shader_render",
 }
 MODERN_META = {
     "io.modelcontextprotocol/protocolVersion": "2026-07-28",
@@ -205,6 +208,8 @@ class ShaderIntegrationTests(unittest.TestCase):
         self.assertGreater(hosted["total_matches"], 0)
         self.assertTrue(all(row["collection"] == "volumes" for row in hosted["results"]))
         self.assertTrue(all(self.entries[row["id"]]["kind"] == "hosted" for row in hosted["results"]))
+        self.assertIn("volumes/13", {row["id"] for row in self.library.search("极光", limit=10)["results"]})
+        self.assertIn("fungi_marine/09", {row["id"] for row in self.library.search("虹彩", limit=10)["results"]})
 
     def test_06_inspect_returns_original_source_and_runtime_contract(self):
         result = self.library.inspect("interfaces/01", include_source=True)
@@ -437,7 +442,7 @@ class ShaderIntegrationTests(unittest.TestCase):
         self.assertEqual(completed.returncode, 0, completed.stderr)
         functions = json.loads(completed.stdout)
         self.assertEqual({row["function"]["name"] for row in functions}, TOOL_NAMES)
-        self.assertEqual(len(functions), 7)
+        self.assertEqual(len(functions), 10)
         for row in functions:
             self.assertEqual(row["type"], "function")
             self.assertFalse(row["function"]["parameters"]["additionalProperties"])
@@ -550,6 +555,317 @@ class ShaderIntegrationTests(unittest.TestCase):
         self.assertEqual(len(responses), 1)
         self.assertEqual(responses[0]["id"], "stats")
         self.assertFalse((self.workspace / "must-not-be-created").exists())
+
+    def test_33_project_read_identifies_current_bytes_and_unverified_state(self):
+        output = self.workspace / "readable"
+        self.library.export(GEAR, output)
+        original = (output / "main.frag").read_bytes()
+        result = self.library.project_read(output)
+        self.assertEqual(result["status"], "read")
+        self.assertEqual(result["fragment_source"].encode("utf-8"), original)
+        self.assertEqual(result["source_sha256"], hashlib.sha256(original).hexdigest())
+        self.assertEqual(result["current_fragment_sha256"], result["source_sha256"])
+        self.assertEqual(result["metadata"], json.loads((output / "project.json").read_text()))
+        self.assertEqual(result["metadata"]["source_commit"], PIN)
+        self.assertEqual(result["revision"], 0)
+        self.assertFalse(result["modified_from_upstream"])
+        self.assertTrue(result["html_stale"])
+        self.assertTrue(result["build_needed"])
+        for key in ("shader_compile", "browser_render", "visual_review"):
+            self.assertEqual(result["validation"][key], "not_run")
+
+    def test_34_project_update_snapshots_previous_bytes_and_preserves_credit(self):
+        output = self.workspace / "editable-project"
+        self.library.export(HOSTED, output)
+        before = self.library.project_read(output)
+        old_fragment = (output / "main.frag").read_bytes()
+        old_metadata = (output / "project.json").read_bytes()
+        attribution = {str(path.relative_to(output)): path.read_bytes()
+                       for path in (output / "upstream").iterdir() if path.is_file()}
+        library_bytes = (output / "library.glsl").read_bytes()
+        adapted = before["fragment_source"] + "\n// Local project adaptation — source snapshot stays fixed.\n"
+        updated = self.library.project_update(output, before["source_sha256"], fragment_source=adapted)
+        self.assertEqual(updated["status"], "updated")
+        self.assertEqual(updated["previous_sha256"], before["source_sha256"])
+        self.assertEqual(updated["source_sha256"], hashlib.sha256(adapted.encode()).hexdigest())
+        self.assertEqual(updated["revision"], before["revision"] + 1)
+        snapshot = Path(updated["snapshot_dir"])
+        self.assertTrue(snapshot.is_relative_to(output))
+        self.assertEqual((snapshot / "main.frag").read_bytes(), old_fragment)
+        self.assertEqual((snapshot / "project.json").read_bytes(), old_metadata)
+        self.assertEqual((output / "main.frag").read_text(), adapted)
+        self.assertEqual((output / "library.glsl").read_bytes(), library_bytes)
+        for relative, content in attribution.items():
+            self.assertEqual((output / relative).read_bytes(), content)
+        metadata = json.loads((output / "project.json").read_text())
+        self.assertEqual(metadata["source_commit"], PIN)
+        for key in ("id", "source_commit", "upstream_blob_sha", "source_url", "backup_repository",
+                    "render_policy", "dependencies", "library_kind"):
+            self.assertEqual(metadata[key], before["metadata"][key])
+        self.assertTrue(updated["modified_from_upstream"])
+        self.assertTrue(updated["html_stale"])
+        self.assertTrue(updated["build_needed"])
+        for key in ("shader_compile", "browser_render", "visual_review"):
+            self.assertEqual(updated["validation"][key], "not_run")
+        self.assertEqual((SOURCE_ROOT / self.entries[HOSTED]["source_path"]).read_bytes(), old_fragment)
+
+    def test_35_stale_source_hash_cannot_overwrite_new_work_or_add_a_snapshot(self):
+        output = self.workspace / "conflict"
+        self.library.export(GEAR, output)
+        first = self.library.project_read(output)
+        self.library.project_update(output, first["source_sha256"],
+                                    fragment_source=first["fragment_source"] + "\n// Newer local edit.\n")
+        before = {str(path.relative_to(output)): path.read_bytes()
+                  for path in output.rglob("*") if path.is_file()}
+        self.assert_shader_error("stale_project_hash", self.library.project_update,
+                                 output, first["source_sha256"], fragment_source=first["fragment_source"])
+        self.assertEqual({str(path.relative_to(output)): path.read_bytes()
+                          for path in output.rglob("*") if path.is_file()}, before)
+
+    def test_36_project_settings_survive_build_and_support_explicit_patch_semantics(self):
+        output = self.workspace / "persistent-settings"
+        self.library.export(GEAR, output)
+        first = self.library.project_read(output)
+        settings = {"width": 80, "height": 45, "time": 4.0,
+                    "uniforms": {"uLocalGain": 0.72, "uLocalColor": [0.3, 0.5, 0.8], "uLocalFlag": True}}
+        updated = self.library.project_update(output, first["source_sha256"], settings=settings)
+        self.assertEqual(updated["source_sha256"], first["source_sha256"])
+        self.assertFalse(updated["modified_from_upstream"])
+        self.assertEqual(updated["settings"], settings)
+        self.library.build(output)
+        html = (output / "index.html").read_text(encoding="utf-8")
+        embedded = re.search(r'<script[^>]*id="shader-payload"[^>]*>(.*?)</script>', html, re.S)
+        self.assertIsNotNone(embedded, "Viewer must carry the exact project payload")
+        payload = json.loads(embedded.group(1))
+        self.assertEqual(payload["settings"], settings)
+        self.assertEqual(payload["source_sha256"], first["source_sha256"])
+        self.assertEqual(payload["fragment"], first["fragment_source"])
+        built = self.library.project_read(output)
+        self.assertFalse(built["html_stale"])
+        self.assertFalse(built["build_needed"])
+        self.assertEqual(built["settings"], settings)
+        patched = self.library.project_update(output, first["source_sha256"], settings={"time": 1.5, "uniforms": {}})
+        self.assertEqual(patched["settings"], {"width": 80, "height": 45, "time": 1.5, "uniforms": {}})
+        self.assertTrue(patched["build_needed"])
+        self.assertEqual((output / "main.frag").read_bytes(), first["fragment_source"].encode())
+
+    def test_37_invalid_settings_and_runtime_uniform_overrides_leave_project_unchanged(self):
+        output = self.workspace / "reject-settings"
+        self.library.export(GEAR, output)
+        first = self.library.project_read(output)
+        before = {str(path.relative_to(output)): path.read_bytes()
+                  for path in output.rglob("*") if path.is_file()}
+        invalid = [
+            {"width": 64}, {"width": True, "height": 64}, {"width": 64, "height": 4097},
+            {"time": float("inf")}, {"time": float("nan")}, {"time": True}, {"time": -0.1},
+            {"unknown": 1}, {"uniforms": {"invalid-name": 0.5}},
+            {"uniforms": {"uLocal": [True, False]}}, {"uniforms": {"uLocal": [float("nan")]}},
+            {"uniforms": {"uLocal": list(range(17))}},
+            {"uniforms": {"uLocal": {"value": 1}}},
+        ]
+        for settings in invalid:
+            with self.subTest(settings=settings):
+                self.assert_shader_error("invalid_settings", self.library.project_update,
+                                         output, first["source_sha256"], settings=settings)
+        for name in ("uResolution", "iTime", "iFrame", "iChannel0", "uHasReceiver", "uReceiver"):
+            with self.subTest(reserved_uniform=name):
+                self.assert_shader_error("reserved_uniform", self.library.project_update,
+                                         output, first["source_sha256"], settings={"uniforms": {name: 1}})
+        self.assertEqual({str(path.relative_to(output)): path.read_bytes()
+                          for path in output.rglob("*") if path.is_file()}, before)
+
+    def test_38_project_edit_boundaries_reject_symlinks_without_touching_targets(self):
+        for item in ("main.frag", "project.json", "root", "parent", "history"):
+            with self.subTest(item=item):
+                output = self.workspace / ("boundary-" + item.replace(".", "-"))
+                self.library.export(GEAR, output)
+                read = self.library.project_read(output)
+                outside = self.root / ("outside-" + item.replace(".", "-"))
+                project_argument = output
+                if item in {"main.frag", "project.json"}:
+                    local = output / item
+                    outside.write_bytes(local.read_bytes())
+                    expected = outside.read_bytes()
+                    local.unlink()
+                    local.symlink_to(outside)
+                elif item == "root":
+                    project_argument = self.workspace / "project-link"
+                    project_argument.symlink_to(output, target_is_directory=True)
+                    outside.mkdir()
+                    expected = None
+                elif item == "parent":
+                    link = self.root / "workspace-link"
+                    link.symlink_to(self.workspace, target_is_directory=True)
+                    project_argument = link / output.name
+                    outside.mkdir()
+                    expected = None
+                else:
+                    outside.mkdir()
+                    (output / ".koryao-history").symlink_to(outside, target_is_directory=True)
+                    expected = None
+                with self.assertRaises(core.ShaderError) as captured:
+                    self.library.project_update(project_argument, read["source_sha256"],
+                                                fragment_source=read["fragment_source"] + "\n// Attempted edit.\n")
+                self.assertIn(captured.exception.code, {"invalid_project", "invalid_fragment", "project_symlink", "unsafe_history"})
+                if item in {"main.frag", "project.json", "root", "parent"}:
+                    with self.assertRaises(core.ShaderError):
+                        self.library.project_read(project_argument)
+                if expected is not None:
+                    self.assertEqual(outside.read_bytes(), expected)
+                else:
+                    self.assertEqual(list(outside.iterdir()), [])
+
+    def test_39_version_one_projects_remain_readable_editable_and_buildable(self):
+        output = self.workspace / "legacy-project"
+        self.library.export(GEAR, output)
+        metadata = json.loads((output / "project.json").read_text())
+        metadata["generator"] = "koryao-shader-studio/1.0.0"
+        for key in ("revision", "settings", "html_stale", "build_needed", "built_fragment_sha256", "built_revision"):
+            metadata.pop(key, None)
+        (output / "project.json").write_text(json.dumps(metadata), encoding="utf-8")
+        old = self.library.project_read(output)
+        self.assertEqual(old["revision"], 0)
+        self.assertEqual(old["source_sha256"], hashlib.sha256((output / "main.frag").read_bytes()).hexdigest())
+        updated = self.library.project_update(output, old["source_sha256"], settings={"width": 64, "height": 48})
+        self.assertEqual(updated["revision"], 1)
+        built = self.library.build(output)
+        self.assertTrue(Path(built["html"]).is_file())
+        self.assertEqual(self.library.project_read(output)["effective_settings"]["width"], 64)
+
+    def test_40_function_only_host_can_read_edit_and_build_without_a_file_tool(self):
+        response, _ = self.bridge("shader_export", {"shader_id": GEAR, "output_dir": "function-edit"})
+        self.assertFalse(response["isError"])
+        response, old = self.bridge("shader_project_read", {"project_dir": "function-edit"})
+        self.assertFalse(response["isError"])
+        adapted = old["fragment_source"] + "\n// Edit made through function tools only.\n"
+        response, updated = self.bridge("shader_project_update", {
+            "project_dir": "function-edit", "expected_sha256": old["source_sha256"],
+            "fragment_source": adapted, "settings": {"width": 64, "height": 48, "time": 1.2}})
+        self.assertFalse(response["isError"], updated)
+        self.assertEqual(updated["source_sha256"], hashlib.sha256(adapted.encode()).hexdigest())
+        response, new = self.bridge("shader_project_read", {"project_dir": "function-edit"})
+        self.assertFalse(response["isError"])
+        self.assertEqual(new["fragment_source"], adapted)
+        response, built = self.bridge("shader_build", {"project_dir": "function-edit"})
+        self.assertFalse(response["isError"])
+        self.assertTrue(Path(built["html"]).is_file())
+        response, stale = self.bridge("shader_project_update", {
+            "project_dir": "function-edit", "expected_sha256": old["source_sha256"],
+            "fragment_source": old["fragment_source"]})
+        self.assertTrue(response["isError"])
+        self.assertEqual(stale["error"]["code"], "stale_project_hash")
+
+    def test_41_modern_mcp_project_tools_operate_through_the_same_checked_core(self):
+        output = self.workspace / "mcp-edit"
+        self.library.export(GEAR, output)
+        original = (output / "main.frag").read_bytes()
+        changed = original.decode() + "\n// MCP edit.\n"
+        responses = self.protocol([
+            self.request("read", "tools/call", {"name": "shader_project_read", "arguments": {
+                "project_dir": "mcp-edit"}}, modern=True),
+            self.request("update", "tools/call", {"name": "shader_project_update", "arguments": {
+                "project_dir": "mcp-edit", "expected_sha256": hashlib.sha256(original).hexdigest(),
+                "fragment_source": changed, "settings": {"width": 64, "height": 48}}}, modern=True),
+            self.request("build", "tools/call", {"name": "shader_build", "arguments": {
+                "project_dir": "mcp-edit"}}, modern=True),
+        ])
+        by_id = {response["id"]: response["result"] for response in responses}
+        self.assertEqual(set(by_id), {"read", "update", "build"})
+        for result in by_id.values():
+            self.assertFalse(result["isError"])
+            self.assertEqual(result["resultType"], "complete")
+        self.assertEqual(tool_content(by_id["read"])["fragment_source"].encode(), original)
+        self.assertEqual(tool_content(by_id["update"])["source_sha256"], hashlib.sha256(changed.encode()).hexdigest())
+        self.assertTrue(Path(tool_content(by_id["build"])["html"]).is_file())
+
+    def test_42_new_function_schemas_reject_nested_bad_types_and_unknown_properties(self):
+        cases = [
+            ("shader_project_update", {"project_dir": "unused", "expected_sha256": "0" * 64,
+                                       "settings": {"width": True, "height": 64}}),
+            ("shader_project_update", {"project_dir": "unused", "expected_sha256": "0" * 64,
+                                       "settings": {"time": True}}),
+            ("shader_project_update", {"project_dir": "unused", "expected_sha256": "0" * 64,
+                                       "settings": {"external_input_url": "https://invalid.example"}}),
+            ("shader_project_update", {"project_dir": "unused", "expected_sha256": "0" * 64,
+                                       "settings": {"uniforms": {"uLocal": [True, False]}}}),
+            ("shader_project_update", {"project_dir": "unused", "expected_sha256": "not-a-sha256",
+                                       "fragment_source": "void main(){}"}),
+            ("shader_project_read", {"project_dir": "unused", "source_root": str(self.root)}),
+            ("shader_render", {"project_dir": "unused", "output_dir": "unused-out", "time": True}),
+            ("shader_render", {"project_dir": "unused", "output_dir": "unused-out", "timeout": 301}),
+        ]
+        for name, arguments in cases:
+            with self.subTest(tool=name, arguments=arguments):
+                response, result = self.bridge(name, arguments)
+                self.assertTrue(response["isError"])
+                self.assertEqual(result["error"]["code"], "INVALID_ARGUMENTS")
+        self.assertFalse((self.workspace / "unused").exists())
+        self.assertFalse((self.workspace / "unused-out").exists())
+
+    def test_43_new_project_and_render_tools_enforce_workspace_paths_before_execution(self):
+        outside = self.root / "outside-new-tools"
+        outside.mkdir()
+        (self.workspace / "external-link").symlink_to(outside, target_is_directory=True)
+        for outside_path in (str(outside / "absolute"), "../outside-new-tools/relative", "external-link/indirect"):
+            for name, arguments in (
+                ("shader_project_read", {"project_dir": outside_path}),
+                ("shader_project_update", {"project_dir": outside_path, "expected_sha256": "0" * 64,
+                                           "fragment_source": "void main(){}"}),
+                ("shader_render", {"project_dir": "unused-project", "output_dir": outside_path}),
+            ):
+                with self.subTest(tool=name, path=outside_path):
+                    response, result = self.bridge(name, arguments)
+                    self.assertTrue(response["isError"])
+                    self.assertEqual(result["error"]["code"], "PATH_OUTSIDE_WORKSPACE")
+        self.assertEqual(list(outside.iterdir()), [])
+
+    def test_44_cli_reads_then_updates_from_files_and_builds_the_result(self):
+        output = self.workspace / "cli-edit"
+        self.library.export(GEAR, output)
+        completed = self.cli("project-read", str(output))
+        self.assertEqual(completed.returncode, 0, completed.stderr)
+        old = json.loads(completed.stdout)
+        source_file = self.workspace / "edited.frag"
+        source_file.write_text(old["fragment_source"] + "\n// Source supplied through CLI file argument.\n", encoding="utf-8")
+        settings_file = self.workspace / "settings.json"
+        settings_file.write_text(json.dumps({"width": 64, "height": 48, "time": 1.2}), encoding="utf-8")
+        completed = self.cli("project-update", str(output), "--expected-sha256", old["source_sha256"],
+                             "--source-file", str(source_file), "--settings-file", str(settings_file))
+        self.assertEqual(completed.returncode, 0, completed.stdout.decode())
+        updated = json.loads(completed.stdout)
+        self.assertEqual(updated["source_sha256"], hashlib.sha256(source_file.read_bytes()).hexdigest())
+        self.assertEqual((output / "main.frag").read_bytes(), source_file.read_bytes())
+        completed = self.cli("build", str(output))
+        self.assertEqual(completed.returncode, 0, completed.stdout.decode())
+        self.assertTrue(Path(json.loads(completed.stdout)["html"]).is_file())
+
+    def test_45_metadata_write_failure_restores_previous_source_and_keeps_snapshot(self):
+        output = self.workspace / "recoverable-edit"
+        self.library.export(GEAR, output)
+        original = self.library.project_read(output)
+        previous_fragment = (output / "main.frag").read_bytes()
+        previous_metadata = (output / "project.json").read_bytes()
+        atomic_write = core._write_atomic
+        fault = {"raised": False}
+
+        def fail_metadata_once(path, data):
+            if Path(path) == output / "project.json" and not fault["raised"]:
+                fault["raised"] = True
+                raise OSError("Simulated one-shot metadata storage failure")
+            return atomic_write(path, data)
+
+        with mock.patch.object(core, "_write_atomic", side_effect=fail_metadata_once):
+            self.assert_shader_error("project_update_failed", self.library.project_update,
+                                     output, original["source_sha256"],
+                                     fragment_source=original["fragment_source"] + "\n// Must roll back with failed metadata.\n")
+        self.assertTrue(fault["raised"], "The storage fault was not exercised")
+        self.assertEqual((output / "main.frag").read_bytes(), previous_fragment)
+        self.assertEqual((output / "project.json").read_bytes(), previous_metadata)
+        snapshots = list((output / ".koryao-history").iterdir())
+        self.assertEqual(len(snapshots), 1)
+        self.assertEqual((snapshots[0] / "main.frag").read_bytes(), previous_fragment)
+        self.assertEqual((snapshots[0] / "project.json").read_bytes(), previous_metadata)
+        self.assertFalse((output / ".koryao-project.lock").exists())
 
 
 def main():

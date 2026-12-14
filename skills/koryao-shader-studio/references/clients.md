@@ -1,6 +1,6 @@
 # Client integration
 
-The same skill folder and Python core can be used by different model hosts. The host must supply filesystem/process access, stdio MCP, or a function-call execution loop. The strings “Opus 5.5”, “Astra 6.3” and “DeepSeek 12.14” are user-selected model labels here; obtain the actual provider model ID from the chosen client. Do not invent an API identifier.
+The same skill folder and Python core can be used by different model hosts. The host must supply filesystem/process access, stdio MCP, or a function-call execution loop. Version 1.1 includes project read/update and fixed-frame PNG tools, so a tool-only host can perform the full edit/render cycle. Automatic rendering additionally requires Playwright and its Chromium binary. The strings “Opus 5.5”, “Astra 6.3” and “DeepSeek 12.14” are user-selected model labels here; obtain the actual provider model ID from the chosen client. Do not invent an API identifier.
 
 ## Native Skills
 
@@ -47,7 +47,17 @@ The server uses newline-delimited UTF-8 JSON-RPC over stdio; stdout contains pro
 | `2025-11-25` | Initialize/initialized lifecycle, tool listing/calling and ping. |
 | `2025-03-26` | Legacy lifecycle and its JSON-RPC batch handling. |
 
-Capabilities are limited to tools. There is no HTTP listener, model sampling, prompts, resources or background task scheduler. If a client expects another version or transport, use the CLI/function bridge or add and test an explicit adapter.
+Capabilities are limited to ten tools. There is no HTTP listener, model sampling, prompts, resources or background task scheduler. If a client expects another version or transport, use the CLI/function bridge or add and test an explicit adapter.
+
+| Task | Tool |
+|---|---|
+| Inspect inventory and local dependencies | `shader_stats`, `shader_doctor` |
+| Find and inspect original works | `shader_search`, `shader_inspect` |
+| Create an attributed project | `shader_export` |
+| Read the current project and save a guarded edit | `shader_project_read`, `shader_project_update` |
+| Generate HTML, capture a PNG, or run the compiler | `shader_build`, `shader_render`, `shader_validate` |
+
+Read [project-editing.md](project-editing.md) for source hashes, snapshots, persistent settings and rendering dependencies. Project editing is scoped to an exported `main.frag` and supported settings; it does not provide unrestricted filesystem writes. All project/capture paths are checked against `--workspace`. Missing browser execution returns `not_run` with `isError: true` and no PNG; the report explains the missing dependency.
 
 Official references: [Claude Code MCP](https://code.claude.com/docs/en/mcp), [MCP 2026 specification](https://modelcontextprotocol.io/specification/2026-07-28/basic/index), [MCP 2025 lifecycle](https://modelcontextprotocol.io/specification/2025-11-25/basic/lifecycle).
 
@@ -87,4 +97,4 @@ The API key and model selection stay in the host application. This package neith
 
 ## Acceptance in a new client
 
-Ask the client to search for a gear, inspect one candidate, export a new project, build HTML, and report available validation evidence. Confirm that it actually calls tools, uses the returned ID, preserves attribution, and reports compiler/browser unavailability accurately. A protocol smoke test does not establish the quality of a particular model's design decisions.
+Ask the client to search for a gear, inspect one candidate, export a new project, read its source/hash, make a requested small edit, save it through `shader_project_update`, and render a fixed PNG. Confirm that it actually calls tools, uses the returned ID/hash, preserves attribution, saves a previous-version snapshot, and reports compiler/browser unavailability accurately. Inspect the real image and source-bound report. A protocol smoke test does not establish the quality of a particular model's design decisions or verify a named provider client.
