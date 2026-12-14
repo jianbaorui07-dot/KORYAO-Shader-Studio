@@ -26,6 +26,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Install real compiler and browser
+        id: render_runtime
         run: |
           sources=/etc/apt/sources.list.d/ubuntu.sources
           test -s "$sources"
@@ -43,6 +44,7 @@ jobs:
         run: |
           python tests/shader-skill/test_webgl.py --skill-root "$GITHUB_WORKSPACE/skills/koryao-shader-studio" --source-root "$GITHUB_WORKSPACE" --out "$RUNNER_TEMP/shader-evidence/webgl"
       - name: Exercise tool-only edits and fixed-frame PNG evidence
+        if: ${{ !cancelled() && steps.render_runtime.outcome == 'success' }}
         run: |
           python tests/shader-skill/test_render_pipeline.py --skill-root "$GITHUB_WORKSPACE/skills/koryao-shader-studio" --source-root "$GITHUB_WORKSPACE" --out "$RUNNER_TEMP/shader-evidence/render-pipeline" --require-browser
       - name: Preserve validation evidence

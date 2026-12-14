@@ -15,8 +15,8 @@ WebGL2 unavailable (NOT a pass). PNGs, actual driver state and readPixels
 statistics are written to --out. These tests establish sampled runtime behavior,
 not a visual match against the upstream previews or coverage of all 1000 works.
 
-The sole page fixture adds a small Resolution option before the first draw.
-It never replaces WebGL methods, shaders, uniforms, draw calls, or the report.
+Projects persist small preview dimensions through the public editing API.
+No WebGL methods, shaders, uniforms, draw calls, or reports are replaced.
 """
 from __future__ import annotations
 
@@ -128,6 +128,7 @@ CAPTURE = r"""() => {
       version: gl.getParameter(gl.VERSION), shaders, uniforms, samplers,
       gl_error_before_read: errorBeforeRead, gl_error_after_read: errorAfterRead},
     payload_modified: payload.modified, payload_fragment: payload.fragment,
+    project_settings: payload.settings,
     edition: document.getElementById('edition').textContent,
     injected_script_ran: globalThis.__KORYAO_INJECTED_TEST__ === true,
     controls: Object.fromEntries(['camera-field', 'light-field', 'open-field', 'camera-note']
@@ -236,7 +237,9 @@ async def capture(page, directory, label, expected_fragment, expected_width, asp
     # Save evidence even if an assertion below fails.
     write_json(directory / f"{label}.json", frame)
     report, actual = frame["report"], frame["actual"]
-    require(frame["fixture"] == {"width": expected_width, "configured": True}, "Small-render fixture did not run")
+    height = max(1, math.floor(expected_width * aspect[1] / aspect[0] + .5))
+    require((frame["project_settings"]["width"], frame["project_settings"]["height"]) == (expected_width, height),
+            "Viewer payload does not contain the persisted project dimensions")
     require(payload_fragment.encode() == expected_fragment, "Viewer payload did not use the exported/edited source bytes")
     require(fragment_matches == [True], "The actual GL fragment source differs from main.frag")
     require(actual["linked"] and len(actual["shaders"]) == 2
@@ -245,7 +248,6 @@ async def capture(page, directory, label, expected_fragment, expected_width, asp
             f"Viewer did not report a completed real draw: {report}")
     require(report["gl_error"] == actual["gl_error_before_read"] == actual["gl_error_after_read"] == 0,
             "The actual draw/readPixels sequence produced a GL error")
-    height = max(1, math.floor(expected_width * aspect[1] / aspect[0] + .5))
     require((actual["width"], actual["height"]) == (expected_width, height), "Unexpected render target size")
     require((report["width"], report["height"]) == (actual["width"], actual["height"]), "Report dimensions differ from canvas")
     require(actual["viewport"] == [0, 0, expected_width, height], "Actual viewport differs from canvas")
