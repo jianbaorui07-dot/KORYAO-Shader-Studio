@@ -1,0 +1,439 @@
+{
+  "source": "gokayfem/glsl-studies",
+  "target": "jianbaorui07-dot/hi",
+  "source_commit": "fbd8580b87b6b29578f3a4a0f9249128a7de64c9",
+  "source_tree": "c5659d514e4fe6a58d08ec1116bc4d35821884b5",
+  "verified_ref_count": 71,
+  "all_refs_match": true,
+  "hi_main": "0fc0f312c418507819f6e15cf23b8c68d5d24e87",
+  "refs": [
+    {
+      "source_ref": "refs/heads/codex/animated-studies",
+      "target_ref": "refs/heads/backup/glsl-studies/codex/animated-studies",
+      "sha": "49d5f608fd6dbca8f2d4cb521152a9fcf3339b08"
+    },
+    {
+      "source_ref": "refs/heads/codex/compact-readme",
+      "target_ref": "refs/heads/backup/glsl-studies/codex/compact-readme",
+      "sha": "3fa5a21302439d5fb5254a2a77f0471149e6fc3a"
+    },
+    {
+      "source_ref": "refs/heads/codex/full-readme-gallery",
+      "target_ref": "refs/heads/backup/glsl-studies/codex/full-readme-gallery",
+      "sha": "044d31898f3aa7d491bcd80540437cf551ba5932"
+    },
+    {
+      "source_ref": "refs/heads/codex/mechanical-first-showcases",
+      "target_ref": "refs/heads/backup/glsl-studies/codex/mechanical-first-showcases",
+      "sha": "9227c05b7dc0a01d38bcc46e67335d34ac02a4be"
+    },
+    {
+      "source_ref": "refs/heads/codex/realism",
+      "target_ref": "refs/heads/backup/glsl-studies/codex/realism",
+      "sha": "2a22d8cab075b23b5a175755a2367fbc6ad2dbec"
+    },
+    {
+      "source_ref": "refs/heads/codex/revert-realism",
+      "target_ref": "refs/heads/backup/glsl-studies/codex/revert-realism",
+      "sha": "2639a29fe07d17c20bcdcd43ce725fb9b261592d"
+    },
+    {
+      "source_ref": "refs/heads/codex/road-to-1000",
+      "target_ref": "refs/heads/backup/glsl-studies/codex/road-to-1000",
+      "sha": "997b0683ff749dee39a068b00b75405e93482692"
+    },
+    {
+      "source_ref": "refs/heads/codex/studies-ci-node24",
+      "target_ref": "refs/heads/backup/glsl-studies/codex/studies-ci-node24",
+      "sha": "77dc676570abdc78364549ada5db0a8e8addcdd2"
+    },
+    {
+      "source_ref": "refs/heads/codex/study-quality-performance",
+      "target_ref": "refs/heads/backup/glsl-studies/codex/study-quality-performance",
+      "sha": "8b3cc43de4e99a947c865909e8920b7b59a1be1a"
+    },
+    {
+      "source_ref": "refs/heads/docs/per-shader-credits",
+      "target_ref": "refs/heads/backup/glsl-studies/docs/per-shader-credits",
+      "sha": "c5320b6253e253e922a0a2eaea4e36ad4b1eda80"
+    },
+    {
+      "source_ref": "refs/heads/docs/remove-credits-intro",
+      "target_ref": "refs/heads/backup/glsl-studies/docs/remove-credits-intro",
+      "sha": "c7b283a36ba0c47ee628957eaf5267686cc7cf6f"
+    },
+    {
+      "source_ref": "refs/heads/eight-sculpt-tools",
+      "target_ref": "refs/heads/backup/glsl-studies/eight-sculpt-tools",
+      "sha": "974239bbcccc53ccccda0b755371bdfcdba932ca"
+    },
+    {
+      "source_ref": "refs/heads/fern-frond-wind",
+      "target_ref": "refs/heads/backup/glsl-studies/fern-frond-wind",
+      "sha": "9c425239ff1fe1be2c3d1b378bdc07d51c6a8789"
+    },
+    {
+      "source_ref": "refs/heads/fix-shader-portability",
+      "target_ref": "refs/heads/backup/glsl-studies/fix-shader-portability",
+      "sha": "9997a95c72d4e71856c821bf10643785846c2d48"
+    },
+    {
+      "source_ref": "refs/heads/gemini-neon/animal-fur",
+      "target_ref": "refs/heads/backup/glsl-studies/gemini-neon/animal-fur",
+      "sha": "175290f810a56b92f70728904d7ef10d8d805cbc"
+    },
+    {
+      "source_ref": "refs/heads/gemini-neon/fibre-relighting",
+      "target_ref": "refs/heads/backup/glsl-studies/gemini-neon/fibre-relighting",
+      "sha": "b7be55374dfa7a6d2a490f076f30f3eba322851e"
+    },
+    {
+      "source_ref": "refs/heads/gemini-neon/glsl-optimization",
+      "target_ref": "refs/heads/backup/glsl-studies/gemini-neon/glsl-optimization",
+      "sha": "b0dd0b474acf0d2da860b21696abb55196cf2259"
+    },
+    {
+      "source_ref": "refs/heads/gemini-neon/leaf-studies",
+      "target_ref": "refs/heads/backup/glsl-studies/gemini-neon/leaf-studies",
+      "sha": "6397f643eb9a78754dbd3265cee04eeedabf2e99"
+    },
+    {
+      "source_ref": "refs/heads/ginkgo-wind-study",
+      "target_ref": "refs/heads/backup/glsl-studies/ginkgo-wind-study",
+      "sha": "e371889fa853805f5588adaf106a89f5290f8eaa"
+    },
+    {
+      "source_ref": "refs/heads/grass-blade-wind",
+      "target_ref": "refs/heads/backup/glsl-studies/grass-blade-wind",
+      "sha": "c2eb29f30d04a709f15f4ae2032d6805d1709651"
+    },
+    {
+      "source_ref": "refs/heads/integration/fifty-study-expansion",
+      "target_ref": "refs/heads/backup/glsl-studies/integration/fifty-study-expansion",
+      "sha": "02613e5d7895214f32a2ae13de9947db53bb60b5"
+    },
+    {
+      "source_ref": "refs/heads/integration/shader-detailing",
+      "target_ref": "refs/heads/backup/glsl-studies/integration/shader-detailing",
+      "sha": "5f5b8b2ef34b9f4c2cc7251be00d7219659f63aa"
+    },
+    {
+      "source_ref": "refs/heads/integration/study-index",
+      "target_ref": "refs/heads/backup/glsl-studies/integration/study-index",
+      "sha": "e9927e2c153c155c0986e5da6be123b46dd01df7"
+    },
+    {
+      "source_ref": "refs/heads/integration/terrain30",
+      "target_ref": "refs/heads/backup/glsl-studies/integration/terrain30",
+      "sha": "4bf2c5af8d6f369be12228b79d8968c668c78276"
+    },
+    {
+      "source_ref": "refs/heads/light-transport-experiments",
+      "target_ref": "refs/heads/backup/glsl-studies/light-transport-experiments",
+      "sha": "8696235d4dacce09407be6b44babeb4157c6b977"
+    },
+    {
+      "source_ref": "refs/heads/main",
+      "target_ref": "refs/heads/backup/glsl-studies/main",
+      "sha": "fbd8580b87b6b29578f3a4a0f9249128a7de64c9"
+    },
+    {
+      "source_ref": "refs/heads/sculpt-material-wind-integration",
+      "target_ref": "refs/heads/backup/glsl-studies/sculpt-material-wind-integration",
+      "sha": "527923f599b06ff1e995d923c492f547366178b3"
+    },
+    {
+      "source_ref": "refs/heads/standardize-study-catalog",
+      "target_ref": "refs/heads/backup/glsl-studies/standardize-study-catalog",
+      "sha": "16c6d7d20c432cc11fb85aa7e066fd17563b19ce"
+    },
+    {
+      "source_ref": "refs/heads/studies/101-150",
+      "target_ref": "refs/heads/backup/glsl-studies/studies/101-150",
+      "sha": "3e8293ef8966d871bd9c8227ca745c08d007b72e"
+    },
+    {
+      "source_ref": "refs/heads/studies/first-50",
+      "target_ref": "refs/heads/backup/glsl-studies/studies/first-50",
+      "sha": "6297b8812d062bc94caf1cac98a5759214b49c50"
+    },
+    {
+      "source_ref": "refs/heads/studies/quality-1-100",
+      "target_ref": "refs/heads/backup/glsl-studies/studies/quality-1-100",
+      "sha": "b1e2ec9b57eacb42c74fe074e1d4b976ed408e82"
+    },
+    {
+      "source_ref": "refs/heads/studies/rows-51-100",
+      "target_ref": "refs/heads/backup/glsl-studies/studies/rows-51-100",
+      "sha": "904c28f90042dfcd2524be4924778a5440968f12"
+    },
+    {
+      "source_ref": "refs/heads/volumes-and-interfaces",
+      "target_ref": "refs/heads/backup/glsl-studies/volumes-and-interfaces",
+      "sha": "57f99be243ccfb20abc4a05cffacd270a9eb4d5e"
+    },
+    {
+      "source_ref": "refs/heads/wind-detail-pass",
+      "target_ref": "refs/heads/backup/glsl-studies/wind-detail-pass",
+      "sha": "c38aa85396d2ef20b89a486575debcbd091ff5ea"
+    },
+    {
+      "source_ref": "refs/pull/1/head",
+      "target_ref": "refs/heads/backup/glsl-studies/pull/1/head",
+      "sha": "b0dd0b474acf0d2da860b21696abb55196cf2259"
+    },
+    {
+      "source_ref": "refs/pull/10/head",
+      "target_ref": "refs/heads/backup/glsl-studies/pull/10/head",
+      "sha": "c2eb29f30d04a709f15f4ae2032d6805d1709651"
+    },
+    {
+      "source_ref": "refs/pull/11/head",
+      "target_ref": "refs/heads/backup/glsl-studies/pull/11/head",
+      "sha": "9c425239ff1fe1be2c3d1b378bdc07d51c6a8789"
+    },
+    {
+      "source_ref": "refs/pull/12/head",
+      "target_ref": "refs/heads/backup/glsl-studies/pull/12/head",
+      "sha": "527923f599b06ff1e995d923c492f547366178b3"
+    },
+    {
+      "source_ref": "refs/pull/13/head",
+      "target_ref": "refs/heads/backup/glsl-studies/pull/13/head",
+      "sha": "57f99be243ccfb20abc4a05cffacd270a9eb4d5e"
+    },
+    {
+      "source_ref": "refs/pull/14/head",
+      "target_ref": "refs/heads/backup/glsl-studies/pull/14/head",
+      "sha": "8696235d4dacce09407be6b44babeb4157c6b977"
+    },
+    {
+      "source_ref": "refs/pull/15/head",
+      "target_ref": "refs/heads/backup/glsl-studies/pull/15/head",
+      "sha": "6297b8812d062bc94caf1cac98a5759214b49c50"
+    },
+    {
+      "source_ref": "refs/pull/16/head",
+      "target_ref": "refs/heads/backup/glsl-studies/pull/16/head",
+      "sha": "904c28f90042dfcd2524be4924778a5440968f12"
+    },
+    {
+      "source_ref": "refs/pull/17/head",
+      "target_ref": "refs/heads/backup/glsl-studies/pull/17/head",
+      "sha": "b1e2ec9b57eacb42c74fe074e1d4b976ed408e82"
+    },
+    {
+      "source_ref": "refs/pull/18/head",
+      "target_ref": "refs/heads/backup/glsl-studies/pull/18/head",
+      "sha": "c5320b6253e253e922a0a2eaea4e36ad4b1eda80"
+    },
+    {
+      "source_ref": "refs/pull/19/head",
+      "target_ref": "refs/heads/backup/glsl-studies/pull/19/head",
+      "sha": "c7b283a36ba0c47ee628957eaf5267686cc7cf6f"
+    },
+    {
+      "source_ref": "refs/pull/2/head",
+      "target_ref": "refs/heads/backup/glsl-studies/pull/2/head",
+      "sha": "175290f810a56b92f70728904d7ef10d8d805cbc"
+    },
+    {
+      "source_ref": "refs/pull/20/head",
+      "target_ref": "refs/heads/backup/glsl-studies/pull/20/head",
+      "sha": "3e8293ef8966d871bd9c8227ca745c08d007b72e"
+    },
+    {
+      "source_ref": "refs/pull/21/head",
+      "target_ref": "refs/heads/backup/glsl-studies/pull/21/head",
+      "sha": "aa83e2aa37243624e95ef31caa4478ed740b4dab"
+    },
+    {
+      "source_ref": "refs/pull/22/head",
+      "target_ref": "refs/heads/backup/glsl-studies/pull/22/head",
+      "sha": "5f5b8b2ef34b9f4c2cc7251be00d7219659f63aa"
+    },
+    {
+      "source_ref": "refs/pull/23/head",
+      "target_ref": "refs/heads/backup/glsl-studies/pull/23/head",
+      "sha": "e9927e2c153c155c0986e5da6be123b46dd01df7"
+    },
+    {
+      "source_ref": "refs/pull/24/head",
+      "target_ref": "refs/heads/backup/glsl-studies/pull/24/head",
+      "sha": "02613e5d7895214f32a2ae13de9947db53bb60b5"
+    },
+    {
+      "source_ref": "refs/pull/25/head",
+      "target_ref": "refs/heads/backup/glsl-studies/pull/25/head",
+      "sha": "4bf2c5af8d6f369be12228b79d8968c668c78276"
+    },
+    {
+      "source_ref": "refs/pull/26/head",
+      "target_ref": "refs/heads/backup/glsl-studies/pull/26/head",
+      "sha": "8b3cc43de4e99a947c865909e8920b7b59a1be1a"
+    },
+    {
+      "source_ref": "refs/pull/27/head",
+      "target_ref": "refs/heads/backup/glsl-studies/pull/27/head",
+      "sha": "77dc676570abdc78364549ada5db0a8e8addcdd2"
+    },
+    {
+      "source_ref": "refs/pull/28/head",
+      "target_ref": "refs/heads/backup/glsl-studies/pull/28/head",
+      "sha": "2a22d8cab075b23b5a175755a2367fbc6ad2dbec"
+    },
+    {
+      "source_ref": "refs/pull/29/head",
+      "target_ref": "refs/heads/backup/glsl-studies/pull/29/head",
+      "sha": "2639a29fe07d17c20bcdcd43ce725fb9b261592d"
+    },
+    {
+      "source_ref": "refs/pull/3/head",
+      "target_ref": "refs/heads/backup/glsl-studies/pull/3/head",
+      "sha": "b7be55374dfa7a6d2a490f076f30f3eba322851e"
+    },
+    {
+      "source_ref": "refs/pull/30/head",
+      "target_ref": "refs/heads/backup/glsl-studies/pull/30/head",
+      "sha": "49d5f608fd6dbca8f2d4cb521152a9fcf3339b08"
+    },
+    {
+      "source_ref": "refs/pull/31/head",
+      "target_ref": "refs/heads/backup/glsl-studies/pull/31/head",
+      "sha": "044d31898f3aa7d491bcd80540437cf551ba5932"
+    },
+    {
+      "source_ref": "refs/pull/32/head",
+      "target_ref": "refs/heads/backup/glsl-studies/pull/32/head",
+      "sha": "3fa5a21302439d5fb5254a2a77f0471149e6fc3a"
+    },
+    {
+      "source_ref": "refs/pull/33/head",
+      "target_ref": "refs/heads/backup/glsl-studies/pull/33/head",
+      "sha": "9227c05b7dc0a01d38bcc46e67335d34ac02a4be"
+    },
+    {
+      "source_ref": "refs/pull/34/head",
+      "target_ref": "refs/heads/backup/glsl-studies/pull/34/head",
+      "sha": "997b0683ff749dee39a068b00b75405e93482692"
+    },
+    {
+      "source_ref": "refs/pull/4/head",
+      "target_ref": "refs/heads/backup/glsl-studies/pull/4/head",
+      "sha": "0fd1e1b0770d2450cbcfc5bc81260cbafc53e5c1"
+    },
+    {
+      "source_ref": "refs/pull/5/head",
+      "target_ref": "refs/heads/backup/glsl-studies/pull/5/head",
+      "sha": "16c6d7d20c432cc11fb85aa7e066fd17563b19ce"
+    },
+    {
+      "source_ref": "refs/pull/6/head",
+      "target_ref": "refs/heads/backup/glsl-studies/pull/6/head",
+      "sha": "9997a95c72d4e71856c821bf10643785846c2d48"
+    },
+    {
+      "source_ref": "refs/pull/7/head",
+      "target_ref": "refs/heads/backup/glsl-studies/pull/7/head",
+      "sha": "974239bbcccc53ccccda0b755371bdfcdba932ca"
+    },
+    {
+      "source_ref": "refs/pull/8/head",
+      "target_ref": "refs/heads/backup/glsl-studies/pull/8/head",
+      "sha": "e371889fa853805f5588adaf106a89f5290f8eaa"
+    },
+    {
+      "source_ref": "refs/pull/9/head",
+      "target_ref": "refs/heads/backup/glsl-studies/pull/9/head",
+      "sha": "c38aa85396d2ef20b89a486575debcbd091ff5ea"
+    },
+    {
+      "source_ref": "refs/tags/animated-previews-v1",
+      "target_ref": "refs/heads/backup/glsl-studies/tags/animated-previews-v1",
+      "sha": "7249fc79d8a317d86fb6e7b178df8c571cb7f14b"
+    },
+    {
+      "source_ref": "refs/tags/readme-previews-v1",
+      "target_ref": "refs/heads/backup/glsl-studies/tags/readme-previews-v1",
+      "sha": "c1ee70a38271e27636fd43053239d173e7fae7c1"
+    },
+    {
+      "source_ref": "refs/tags/showcase-previews-v1",
+      "target_ref": "refs/heads/backup/glsl-studies/tags/showcase-previews-v1",
+      "sha": "9227c05b7dc0a01d38bcc46e67335d34ac02a4be"
+    }
+  ],
+  "note": "Source heads retain their names under backup/glsl-studies/. Source tags and pull-request refs are preserved as named backup branches; original ref types and names are also preserved by the complete Git bundle.",
+  "status": "complete",
+  "source_files": 1931,
+  "source_file_bytes": 238721266,
+  "source_commit_count": 231,
+  "original_release_asset_count": 1653,
+  "original_release_asset_bytes": 1419351026,
+  "git_fsck_passed": true,
+  "bundle_restore_verified": true,
+  "source_zip_all_blobs_verified": true,
+  "archive_digests_match_published_checksums": true,
+  "archives": [
+    {
+      "name": "BACKUP-VERIFICATION.json",
+      "size": 318604,
+      "digest": "sha256:aeee01803ac4c90e9bcf08f3329fbbe505dc3cc513f26334138bd543e0c99cff",
+      "url": "https://github.com/jianbaorui07-dot/hi/releases/download/backup-glsl-studies-20261214-fbd8580-49318310627-1/BACKUP-VERIFICATION.json"
+    },
+    {
+      "name": "glsl-studies-animated-previews-v1.zip",
+      "size": 1124092908,
+      "digest": "sha256:de232c41a60a975ac37dd3407bd19e88a493fa70209e53a95f22ced0558a597a",
+      "url": "https://github.com/jianbaorui07-dot/hi/releases/download/backup-glsl-studies-20261214-fbd8580-49318310627-1/glsl-studies-animated-previews-v1.zip"
+    },
+    {
+      "name": "glsl-studies-complete.bundle",
+      "size": 390868338,
+      "digest": "sha256:ade6928a094a66097acd53c54b3d2fdaffe3ec8ba6755d4d8ae1929ce23a630b",
+      "url": "https://github.com/jianbaorui07-dot/hi/releases/download/backup-glsl-studies-20261214-fbd8580-49318310627-1/glsl-studies-complete.bundle"
+    },
+    {
+      "name": "glsl-studies-readme-previews-v1.zip",
+      "size": 220668526,
+      "digest": "sha256:900fcdf72a49f43255b3e3ae782f41a1d376e2b9536945250917928fcdfd3e26",
+      "url": "https://github.com/jianbaorui07-dot/hi/releases/download/backup-glsl-studies-20261214-fbd8580-49318310627-1/glsl-studies-readme-previews-v1.zip"
+    },
+    {
+      "name": "glsl-studies-showcase-previews-v1.zip",
+      "size": 75420176,
+      "digest": "sha256:094d09e4f7cf1e43613bc676da3c1c8cfc8aed02a288ab08d4b34491cac9c8aa",
+      "url": "https://github.com/jianbaorui07-dot/hi/releases/download/backup-glsl-studies-20261214-fbd8580-49318310627-1/glsl-studies-showcase-previews-v1.zip"
+    },
+    {
+      "name": "glsl-studies-source-fbd8580.zip",
+      "size": 226321861,
+      "digest": "sha256:2b5e00b08a332c4a4a85fb9b3f2528e55d4dfe865e7db4865162444df0a9d5f7",
+      "url": "https://github.com/jianbaorui07-dot/hi/releases/download/backup-glsl-studies-20261214-fbd8580-49318310627-1/glsl-studies-source-fbd8580.zip"
+    },
+    {
+      "name": "README-BACKUP.md",
+      "size": 1699,
+      "digest": "sha256:c92511625874ee69246011ec3bfdca5de7941098becf903f52838d055fee28c5",
+      "url": "https://github.com/jianbaorui07-dot/hi/releases/download/backup-glsl-studies-20261214-fbd8580-49318310627-1/README-BACKUP.md"
+    },
+    {
+      "name": "SHA256SUMS",
+      "size": 766,
+      "digest": "sha256:9ae491e6dc2af3bb39e3ed911ec60f4d4c25938f2e4c33ca2a8171c50eadb6e0",
+      "url": "https://github.com/jianbaorui07-dot/hi/releases/download/backup-glsl-studies-20261214-fbd8580-49318310627-1/SHA256SUMS"
+    },
+    {
+      "name": "UPSTREAM-SNAPSHOT.json",
+      "size": 1018289,
+      "digest": "sha256:e8cdd8af67db0db7c2ce6dc83b0c57c053fa507458a3fa6ff93c4bbd35236b13",
+      "url": "https://github.com/jianbaorui07-dot/hi/releases/download/backup-glsl-studies-20261214-fbd8580-49318310627-1/UPSTREAM-SNAPSHOT.json"
+    }
+  ],
+  "release_id": 481849837,
+  "release_tag": "backup-glsl-studies-20261214-fbd8580-49318310627-1",
+  "release_url": "https://github.com/jianbaorui07-dot/hi/releases/tag/backup-glsl-studies-20261214-fbd8580-49318310627-1",
+  "archive_workflow": "https://github.com/jianbaorui07-dot/hi/actions/runs/49318310627",
+  "archive_workflow_conclusion": "success",
+  "native_ref_import_method": "The connected GitHub integration created all 71 backup branches with its authorized workflow-write access; an independent git ls-remote verified every SHA. The archive job report records its separate GITHUB_TOKEN Git-push attempt, which lacked workflow-write permission. That earlier job-level rejection does not describe the final native backup state."
+}

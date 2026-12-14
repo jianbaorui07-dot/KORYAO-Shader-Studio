@@ -1,0 +1,51 @@
+name: Finalize GLSL backup verification
+
+on:
+  push:
+    branches: [backup/glsl-studies-run-20261214]
+    paths: [.github/workflows/finalize-glsl-backup.yml]
+
+permissions:
+  contents: write
+
+jobs:
+  finalize:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Verify native refs and publish the final backup index
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import json, os, subprocess, urllib.request
+          from pathlib import Path
+          target = 'jianbaorui07-dot/hi'
+          assert os.environ['GITHUB_REPOSITORY'] == target
+          verification = json.loads(Path('GLSL-STUDIES-REFS.json').read_text())
+          result = subprocess.check_output(['git', 'ls-remote', '--heads', 'https://github.com/' + target + '.git'], text=True)
+          refs = {ref: sha for sha, ref in (line.split('\t', 1) for line in result.splitlines())}
+          assert all(refs.get(item['target_ref']) == item['sha'] for item in verification['refs'])
+          assert len(verification['refs']) == 71
+          def api(method, data=None):
+              request = urllib.request.Request('https://api.github.com/repos/' + target + '/releases/481849837', method=method, data=None if data is None else json.dumps(data).encode(), headers={'Authorization': 'Bearer ' + os.environ['GH_TOKEN'], 'Accept': 'application/vnd.github+json', 'Content-Type': 'application/json', 'User-Agent': 'hi-glsl-backup-final-verification'})
+              with urllib.request.urlopen(request, timeout=60) as response:
+                  return json.load(response)
+          release = api('GET')
+          assert release['tag_name'] == verification['release_tag'] and not release['draft']
+          assets = {item['name']: item for item in release['assets']}
+          assert set(assets) == {item['name'] for item in verification['archives']}
+          for item in verification['archives']:
+              assert assets[item['name']]['size'] == item['size']
+              assert assets[item['name']]['digest'] == item['digest']
+          body = Path('GLSL-STUDIES-BACKUP.md').read_text()
+          base = 'https://github.com/' + target + '/blob/backup/glsl-studies-run-20261214/'
+          body = body.replace('](GLSL-STUDIES-REFS.json)', '](' + base + 'GLSL-STUDIES-REFS.json)')
+          updated = api('PATCH', {'body': body})
+          assert updated['body'] == body and not updated['draft']
+          print('Verified 71 native refs and all 9 published archive digests. Final release index updated.')
+          Path(os.environ['GITHUB_STEP_SUMMARY']).write_text(body)
+          PY
