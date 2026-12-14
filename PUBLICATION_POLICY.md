@@ -1,9 +1,15 @@
-# Public publication policy
+# Publication scope and source terms
 
-- Allowlist: public publisher links and selected minimal catalog fields; museum records must have an item-level CC0 flag.
-- No private repository links, Git history, internal paths, checkpoints, automation, credentials, model weights, user rating records, private annotations, bulk archives, or unverified third-party images.
-- Catalogs are reconstructed with allowlisted fields, not copied verbatim. No private archive references or hashes are published.
-- Source registry license labels are not independent rights clearance. Link-only entries are not bundled assets.
-- This is a first public-safe subset, not a full mirror.
+This release contains three selected source collections. Other source registry entries and research datasets are outside this release's scope. No blanket license applies to the catalog or third-party materials.
 
-Local museum previews are permitted only when matched to an item-level CC0 record, their Git blob SHA matches the original preview, and a JPEG header check excludes comments and APP1–APP15 metadata. All original bulk archive files remain excluded.
+| Collection | Publisher terms | Distribution |
+| --- | --- | --- |
+| Open Doodles | [CC0](https://opendoodles.com/about) | Links and minimal metadata |
+| Open Peeps | [CC0](https://www.openpeeps.com/) | Links and minimal metadata |
+| Cleveland Museum of Art | [Open Access](https://www.clevelandart.org/open-access) | Selected CC0-labeled records and museum previews |
+
+Publisher policy pages were checked on 2026-12-14. Existing catalog rows carry CC0 labels; individual artwork and illustration URLs have not been independently revalidated in this update. Preserve the original source links and verify item-level eligibility before adding or redistributing artwork. The museum's CC0 image scope is determined per item.
+
+The original publication constraints remain: no credentials, internal checkpoints, model weights, private annotations, user rating records, bulk archives, or unapproved third-party images. Local museum previews must correspond to item-level CC0 records and retain the provenance checks described in the initial publication policy: match the original preview blob and inspect JPEG headers for unwanted metadata.
+
+Automated structural validation does not establish legal clearance. The separate proposed code license covers only the new Python utility and tests; it does not override upstream terms.
