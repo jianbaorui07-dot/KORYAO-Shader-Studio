@@ -1,51 +1,46 @@
-# HI — Visual Reference Catalog
+# HI — Offline Visual Reference Toolkit
 
-**A searchable visual reference catalog for design education and creative research.**
+**A small local-first tool for validating, searching and summarizing visual reference metadata.**
 
-HI organizes illustration and museum references into small, machine-readable collections. A dependency-free Python command-line utility supports offline search, collection statistics, and structural validation.
+HI accepts a JSON Lines file that you supply. It runs locally with the Python standard library. No datasets, image collections, external credentials or downloaded design references are included in the current release candidate.
 
-## Collections / 资源目录
+## Status
 
-| Collection | Records | Source |
-| --- | ---: | --- |
-| Open Doodles | 33 | [Publisher](https://opendoodles.com/about) · [Catalog](catalog/open-doodles.jsonl) |
-| Open Peeps | 108 | [Publisher](https://www.openpeeps.com/) · [Catalog](catalog/open-peeps.jsonl) |
-| Cleveland Museum of Art | 170 | [Open Access](https://www.clevelandart.org/open-access) · [Catalog](catalog/cleveland.jsonl) |
-
-311 indexed records, three source registries and 24 local museum artwork previews in this snapshot. [Browse the artwork gallery](GALLERY.md).
+Early-stage, newly opening software. The current code is an AI-assisted implementation commissioned by the maintainer. No claim of external adoption, download volume or production maturity is made. This is a code-only revision of an existing repository, not a new Git history. See [provenance and exclusions](PROVENANCE.md).
 
 ## Quick start
 
-Requirements: Python 3.10 or later. No external packages or API credentials are required.
+Python 3.10 or later; no runtime packages are required. From the repository root:
 
 ```sh
-git clone --branch release/public-catalog-20261214 https://github.com/jianbaorui07-dot/hi.git
-cd hi
-python tools/catalog.py stats
-python tools/catalog.py search portrait --collection cleveland --limit 10 --format json
-python tools/catalog.py check
-python -m unittest discover -s tests
+python examples/generate_demo.py > demo.jsonl
+python tools/catalog.py check demo.jsonl
+python tools/catalog.py stats demo.jsonl
+python tools/catalog.py search demo.jsonl blue --category layout --limit 2
+python -m unittest discover -s tests -v
 ```
 
-Search supports case-insensitive multi-keyword queries, collection filters, result limits, and JSONL (default) or JSON array output. The check command validates field allowlists, source registry consistency, duplicate identifiers, declared CC0 labels, HTTPS references, and missing or unlisted local previews. It reports malformed rows without abandoning the rest of a collection. It does not contact publishers or independently determine legal rights.
+The example generator produces three invented records. It does not read or download any external data. For other files, supply only metadata that you are permitted to use.
 
-See [contribution guidelines](CONTRIBUTING.md) and [development changelog](CHANGELOG.md).
+## Input schema
 
-## Project scope / 项目范围
+Each line must contain a JSON object with a unique nonempty string `id`, a nonempty `title` and `category`, and a `tags` list of nonempty strings. An optional string `description` is allowed. Unknown fields are rejected.
 
-- A lightweight public reference index, not a mirror of upstream datasets.
-- Publisher links, structured metadata and selected museum previews.
-- Local catalog discovery and validation for repeatable maintenance.
-- Illustration files are linked to publishers rather than bundled.
+```json
+{"id":"demo-001","title":"Synthetic blue grid","category":"layout","tags":["blue","grid"]}
+```
 
-## License and attribution
+Commands:
+- `check INPUT` validates fields, JSON syntax and unique identifiers, returning a nonzero exit code if errors exist.
+- `stats INPUT` reports record and category counts.
+- `search INPUT QUERY` matches all whitespace-separated search terms without regard to case. Options include `--category`, `--limit` and `--format jsonl`.
 
-The proposed MIT license in [LICENSE-CODE](LICENSE-CODE) applies only to the newly authored Python utility and tests under `tools/` and `tests/`. Third-party metadata, artwork and illustration references retain their respective source terms. Catalog license labels record source information and are not a guarantee of independent asset-level clearance. See [publication scope and source terms](PUBLICATION_POLICY.md).
+## License
 
-## Contributing
+[MIT](LICENSE) applies to the newly authored repository software and its associated original documentation and synthetic examples in the current source tree. It does not relicense previous Git history, user-supplied inputs, or any third-party artworks, datasets or works. See [publication policy](PUBLICATION_POLICY.md). There are no vendored third-party code dependencies.
 
-Report invalid URLs, metadata errors or reproducible utility bugs through GitHub issues. Include the collection name, record ID or asset URL and relevant publisher evidence. Run the validation command and tests before proposing changes. Do not include credentials, nonpublic datasets or unapproved third-party assets.
+## 中文
 
-## 中文简介
+HI 是面向设计资料元数据的本地检索与校验工具。用户自行提供有权使用的 JSONL 文件；本项目只交付代码、文档和合成示例，不附带真实语料或图片。当前为早期开发版本。
 
-HI 是面向视觉传达、插画与设计教育的结构化参考目录，提供公开资源发现、离线检索、统计与数据格式校验。每条记录保留来源链接和许可标签，便于复查与维护。
+[Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md) · [Provenance](PROVENANCE.md)

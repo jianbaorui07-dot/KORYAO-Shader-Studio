@@ -1,156 +1,111 @@
-"""Offline visual reference catalog; Python 3.10+, no dependencies."""
+"""Offline search and validation for user-supplied visual reference records."""
 import argparse
+from collections import Counter
 import json
-import sys
 from pathlib import Path
-from urllib.parse import urlsplit
+import sys
 
-ROOT = Path(__file__).resolve().parents[1]
-COLLECTIONS = ("open-doodles", "open-peeps", "cleveland")
-ILLUSTRATION_FIELDS = {"source", "asset_url", "source_url", "license_url", "license_reported"}
-MUSEUM_FIELDS = {"id", "accession_number", "title", "type", "creation_date", "work_url", "image_url", "license_url", "license_reported"}
+REQUIRED = {"id", "title", "category", "tags"}
+ALLOWED = REQUIRED | {"description"}
 
 
-def read_rows(root, name, errors=None):
-    with (root / "catalog" / (name + ".jsonl")).open(encoding="utf-8") as stream:
-        for number, line in enumerate(stream, 1):
+def validate_row(row):
+    if not isinstance(row, dict):
+        return ["expected a JSON object"]
+    errors = []
+    if not REQUIRED <= row.keys() or not row.keys() <= ALLOWED:
+        errors.append("missing or unexpected fields")
+    for key in ("id", "title", "category"):
+        if not isinstance(row.get(key), str) or not row[key].strip():
+            errors.append("invalid " + key)
+    tags = row.get("tags")
+    if not isinstance(tags, list) or any(not isinstance(t, str) or not t.strip() for t in tags):
+        errors.append("tags must be a list of nonempty strings")
+    if "description" in row and not isinstance(row["description"], str):
+        errors.append("description must be a string")
+    return errors
+
+
+def load(path):
+    rows, errors, seen = [], [], set()
+    with Path(path).open(encoding="utf-8") as stream:
+        for n, line in enumerate(stream, 1):
             if not line.strip():
                 continue
             try:
                 row = json.loads(line)
-                if not isinstance(row, dict):
-                    raise ValueError("expected JSON object")
             except ValueError as exc:
-                message = f"{name}:{number}: {exc}"
-                if errors is None:
-                    raise ValueError(message) from exc
-                errors.append(message)
+                errors.append(f"line {n}: {exc}")
                 continue
-            yield row
+            problems = validate_row(row)
+            if problems:
+                errors.extend(f"line {n}: {problem}" for problem in problems)
+                continue
+            if row["id"] in seen:
+                errors.append(f"line {n}: duplicate ID")
+                continue
+            seen.add(row["id"])
+            rows.append(row)
+    return rows, errors
 
 
-def https_url(value):
-    if not isinstance(value, str) or any(c.isspace() for c in value):
-        return False
-    try:
-        parts = urlsplit(value)
-        return parts.scheme == "https" and bool(parts.hostname) and parts.username is None and parts.password is None and parts.port != 0
-    except ValueError:
-        return False
-
-
-def validate(root):
-    errors = []
-    expected_previews = set()
-    try:
-        sources = json.loads((root / "catalog/sources.json").read_text(encoding="utf-8"))
-        if not isinstance(sources, list) or any(not isinstance(s, dict) for s in sources):
-            raise ValueError("expected a list of source objects")
-        ids = [s.get("id") for s in sources]
-        if len(ids) != len(COLLECTIONS) or any(not isinstance(i, str) for i in ids) or set(ids) != set(COLLECTIONS):
-            errors.append("sources: expected exactly the three supported source IDs")
-        for source in sources:
-            if not all(https_url(source.get(k)) for k in ("homepage", "license_reference")):
-                errors.append("sources: invalid publisher or license URL")
-    except (OSError, ValueError) as exc:
-        errors.append(f"sources: {exc}")
-    for name in COLLECTIONS:
-        seen = set()
-        try:
-            for row in read_rows(root, name, errors):
-                museum = name == "cleveland"
-                key = row.get("id" if museum else "asset_url")
-                prefix = f"{name}:{key!r}"
-                fields = MUSEUM_FIELDS if museum else ILLUSTRATION_FIELDS
-                allowed = fields | ({"preview"} if museum else set())
-                if fields - row.keys() or row.keys() - allowed:
-                    errors.append(prefix + ": unexpected or missing fields")
-                if not isinstance(key, str) or not key or key in seen:
-                    errors.append(prefix + ": missing or duplicate identifier")
-                else:
-                    seen.add(key)
-                if museum and (not isinstance(key, str) or not key.isascii() or not key.isdigit()):
-                    errors.append(prefix + ": invalid museum ID")
-                if not museum and row.get("source") != name:
-                    errors.append(prefix + ": wrong source")
-                if row.get("license_reported") != "CC0-1.0":
-                    errors.append(prefix + ": unexpected license label")
-                for field in fields & {"work_url", "image_url", "asset_url", "source_url", "license_url"}:
-                    if not https_url(row.get(field)):
-                        errors.append(prefix + ": invalid " + field)
-                if "preview" in row:
-                    value = row["preview"]
-                    expected = f"previews/cleveland/{key}.jpg"
-                    if not museum or not isinstance(key, str) or not key.isascii() or not key.isdigit() or value != expected:
-                        errors.append(prefix + ": invalid preview reference")
-                    else:
-                        expected_previews.add(expected)
-                        path = root / expected
-                        if not path.is_file() or path.is_symlink() or not path.resolve().is_relative_to(root.resolve()):
-                            errors.append(prefix + ": missing or unsafe preview file")
-        except (OSError, ValueError) as exc:
-            errors.append(f"{name}: {exc}")
-    previews = root / "previews"
-    if previews.exists():
-        for path in previews.rglob("*"):
-            if path.is_symlink() or (path.is_file() and path.relative_to(root).as_posix() not in expected_previews):
-                errors.append(f"unlisted preview: {path.relative_to(root)}")
-    return errors
-
-
-def search_rows(root, query, names=COLLECTIONS, limit=None):
+def search(rows, query, category=None, limit=None):
     terms = query.casefold().split()
-    emitted = 0
-    for name in names:
-        for row in read_rows(root, name):
-            searchable = json.dumps(row, ensure_ascii=False).casefold()
-            if all(term in searchable for term in terms):
-                if limit is not None and emitted >= limit:
-                    return
-                yield {"collection": name, "record": row}
-                emitted += 1
+    matches = []
+    for row in rows:
+        if category is not None and row["category"].casefold() != category.casefold():
+            continue
+        fields = [row["title"], row["category"], *row["tags"], row.get("description", "")]
+        text = " ".join(fields).casefold()
+        if all(term in text for term in terms):
+            matches.append(row)
+            if limit is not None and len(matches) >= limit:
+                break
+    return matches
 
 
 def positive_int(value):
-    result = int(value)
-    if result <= 0:
-        raise argparse.ArgumentTypeError("expected a positive integer")
-    return result
+    number = int(value)
+    if number < 1:
+        raise argparse.ArgumentTypeError("limit must be positive")
+    return number
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--root", type=Path, default=ROOT)
     commands = parser.add_subparsers(dest="command", required=True)
-    commands.add_parser("stats")
-    commands.add_parser("check")
-    search = commands.add_parser("search")
-    search.add_argument("query")
-    search.add_argument("--collection", choices=COLLECTIONS)
-    search.add_argument("--limit", type=positive_int)
-    search.add_argument("--format", choices=("jsonl", "json"), default="jsonl")
+    for command in ("check", "stats", "search"):
+        sub = commands.add_parser(command)
+        sub.add_argument("input", type=Path, help="local JSONL file")
+        if command == "search":
+            sub.add_argument("query")
+            sub.add_argument("--category")
+            sub.add_argument("--limit", type=positive_int)
+            sub.add_argument("--format", choices=("json", "jsonl"), default="json")
     args = parser.parse_args(argv)
     try:
-        if args.command == "check":
-            errors = validate(args.root)
-            print(json.dumps({"ok": not errors, "errors": errors}, ensure_ascii=False, indent=2))
-            return int(bool(errors))
-        if args.command == "stats":
-            counts = {name: sum(1 for _ in read_rows(args.root, name)) for name in COLLECTIONS}
-            print(json.dumps({"collections": counts, "total": sum(counts.values())}, indent=2))
-        else:
-            if not args.query.strip():
-                parser.error("search query must not be empty")
-            names = (args.collection,) if args.collection else COLLECTIONS
-            rows = search_rows(args.root, args.query, names, args.limit)
-            if args.format == "json":
-                print(json.dumps(list(rows), ensure_ascii=False, indent=2))
-            else:
-                for row in rows:
-                    print(json.dumps(row, ensure_ascii=False))
-    except (OSError, ValueError) as exc:
-        print(f"catalog: {exc}", file=sys.stderr)
+        rows, errors = load(args.input)
+    except (OSError, UnicodeError) as exc:
+        print(f"hi: {exc}", file=sys.stderr)
         return 1
+    if args.command == "check":
+        print(json.dumps({"ok": not errors, "valid_records": len(rows), "errors": errors}, ensure_ascii=False, indent=2))
+        return int(bool(errors))
+    if errors:
+        print("hi: input failed validation; run check for details", file=sys.stderr)
+        return 1
+    if args.command == "stats":
+        categories = Counter(row["category"] for row in rows)
+        print(json.dumps({"records": len(rows), "categories": dict(sorted(categories.items()))}, ensure_ascii=False, indent=2))
+    else:
+        if not args.query.strip():
+            parser.error("search query must not be empty")
+        matches = search(rows, args.query, args.category, args.limit)
+        if args.format == "jsonl":
+            for row in matches:
+                print(json.dumps(row, ensure_ascii=False))
+        else:
+            print(json.dumps(matches, ensure_ascii=False, indent=2))
     return 0
 
 

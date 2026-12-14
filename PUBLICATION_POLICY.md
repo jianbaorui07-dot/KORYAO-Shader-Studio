@@ -1,15 +1,7 @@
-# Publication scope and source terms
+# Publication policy
 
-This release contains three selected source collections. Other source registry entries and research datasets are outside this release's scope. No blanket license applies to the catalog or third-party materials.
+The current HI software tree distributes original code, associated documentation and invented examples only. Do not add real images, catalogs, private data, access credentials, old archives, or content of uncertain origin. Do not infer permission from a public URL or a license label. Users supply their own authorized JSONL files outside the repository.
 
-| Collection | Publisher terms | Distribution |
-| --- | --- | --- |
-| Open Doodles | [CC0](https://opendoodles.com/about) | Links and minimal metadata |
-| Open Peeps | [CC0](https://www.openpeeps.com/) | Links and minimal metadata |
-| Cleveland Museum of Art | [Open Access](https://www.clevelandart.org/open-access) | Selected CC0-labeled records and museum previews |
+The root MIT license covers the current original software and associated documentation. It does not alter third-party rights or apply retroactively to historical data. Previous commits still exist; a new independent repository is required if complete historical isolation is required.
 
-Publisher policy pages were checked on 2026-12-14. Existing catalog rows carry CC0 labels; individual artwork and illustration URLs have not been independently revalidated in this update. Preserve the original source links and verify item-level eligibility before adding or redistributing artwork. The museum's CC0 image scope is determined per item.
-
-The original publication constraints remain: no credentials, internal checkpoints, model weights, private annotations, user rating records, bulk archives, or unapproved third-party images. Local museum previews must correspond to item-level CC0 records and retain the provenance checks described in the initial publication policy: match the original preview blob and inspect JPEG headers for unwanted metadata.
-
-Automated structural validation does not establish legal clearance. The separate proposed code license covers only the new Python utility and tests; it does not override upstream terms.
+For any future contribution, document the origin and rights of each file, use synthetic test fixtures, and review the exact CI results before release. No claim of eligibility for an external funding or subscription program is made.
