@@ -1,35 +1,79 @@
-name: Code-only checks
+name: Template checks
+
 on:
   push:
     branches: [main, 'release/**']
   pull_request:
   workflow_dispatch:
+
 permissions:
   contents: read
+
+concurrency:
+  group: template-checks-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  test:
-    runs-on: ubuntu-latest
+  unit:
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     strategy:
       fail-fast: false
       matrix:
         python-version: ['3.10', '3.11', '3.12', '3.13']
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
         with:
           python-version: ${{ matrix.python-version }}
-      - name: Verify tracked-file allowlist
-        shell: python
+      - name: Check the explicit distribution manifest
+        run: python tools/check_repository.py
+      - name: Run offline behavior tests
+        run: python -m unittest discover -s tests -v
+      - name: Exercise template planning without setup
         run: |
-          import subprocess
-          expected = {".github/workflows/ci.yml", ".gitignore", "README.md", "LICENSE", "PROVENANCE.md", "PUBLICATION_POLICY.md", "CONTRIBUTING.md", "CHANGELOG.md", "tools/catalog.py", "tests/test_catalog.py", "examples/generate_demo.py"}
-          actual = set(subprocess.check_output(["git", "ls-files"], text=True).splitlines())
-          assert actual == expected, (actual - expected, expected - actual)
-      - run: python -m unittest discover -s tests -v
-      - run: python examples/generate_demo.py > demo.jsonl
-      - run: python tools/catalog.py check demo.jsonl
-      - run: python tools/catalog.py stats demo.jsonl
-      - run: python tools/catalog.py search demo.jsonl blue --category layout --limit 2
+          python tools/studio.py --offline templates
+          python tools/studio.py --offline plan --template motion-study --name 'Motion study'
+      - name: Keep the legacy metadata tool working
+        run: |
+          python examples/generate_demo.py > "$RUNNER_TEMP/demo.jsonl"
+          python tools/catalog.py check "$RUNNER_TEMP/demo.jsonl"
+          python tools/catalog.py stats "$RUNNER_TEMP/demo.jsonl"
+
+  real-projects:
+    needs: unit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      PYTHONUTF8: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+      LIBGL_ALWAYS_SOFTWARE: '1'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.12'
+      - name: Install compiler and browser for actual validation
+        run: |
+          sources=/etc/apt/sources.list.d/ubuntu.sources
+          test -s "$sources"
+          apt_opts=(-o "Dir::Etc::sourcelist=$sources" -o Dir::Etc::sourceparts=- -o Acquire::Retries=3)
+          sudo apt-get "${apt_opts[@]}" update
+          sudo apt-get "${apt_opts[@]}" install -y glslang-tools
+          python -m pip install playwright==1.55.0
+          python -m playwright install --with-deps chromium
+      - name: Generate, compile and render all four template defaults
+        run: |
+          python tests/smoke_templates.py --out "$RUNNER_TEMP/template-evidence" --cache-dir "$RUNNER_TEMP/shader-cache" --require-compiler --browser
+      - name: Preserve the actual reports and projects
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: template-validation-evidence
+          path: ${{ runner.temp }}/template-evidence
+          if-no-files-found: warn
+          retention-days: 14

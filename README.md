@@ -1,104 +1,122 @@
 # KORYAO Shader Studio
 
-**面向设计师与 AI 智能体的 GLSL 检索、工程导出与本地预览工具。**
+**把 Shader 研究整理成可重复使用的项目。**
 
-GLSL tools for AI agents. Verified sources, editable projects and local previews.
+Reusable GLSL project templates for designers and AI agents.
 
-[进入 Shader 代码](https://github.com/jianbaorui07-dot/hi/tree/skills/glsl-studio) · [使用指南](https://github.com/jianbaorui07-dot/hi/blob/skills/glsl-studio/SKILL-START-HERE.md) · [模型接入](https://github.com/jianbaorui07-dot/hi/blob/skills/glsl-studio/skills/koryao-shader-studio/references/clients.md) · [验证记录](https://github.com/jianbaorui07-dot/hi/actions/runs/49331224980)
+[![CI](https://github.com/jianbaorui07-dot/KORYAO-Shader-Studio/actions/workflows/ci.yml/badge.svg)](https://github.com/jianbaorui07-dot/KORYAO-Shader-Studio/actions/workflows/ci.yml)
 
-## 原作参考
+[快速开始](#快速开始) · [模板指南](docs/TEMPLATES.md) · [模型接入](https://github.com/jianbaorui07-dot/KORYAO-Shader-Studio/blob/18f59d179ff17966e3bd93277ae3af71ea507ab3/skills/koryao-shader-studio/references/clients.md) · [参与改进](CONTRIBUTING.md) · [维护流程](docs/MAINTENANCE.md)
 
-下面三张 JPG 来自 **Gökay Aydoğan / GLSL Studies** 的固定源码版本，是原作参考预览。
-
-| 渐开线齿轮 · Mechanical | 切面雕刻 · Sculpt | 极光帷幕 · Volumes |
-| :---: | :---: | :---: |
-| ![Gökay Aydoğan 原作：渐开线齿轮](https://raw.githubusercontent.com/jianbaorui07-dot/hi/fbd8580b87b6b29578f3a4a0f9249128a7de64c9/previews/mechanical/02_involute_gear_pair.jpg) | ![Gökay Aydoğan 原作：Trim Facet 切面雕刻](https://raw.githubusercontent.com/jianbaorui07-dot/hi/fbd8580b87b6b29578f3a4a0f9249128a7de64c9/previews/sculpt/14_trimfacet.jpg) | ![Gökay Aydoğan 原作：极光帷幕](https://raw.githubusercontent.com/jianbaorui07-dot/hi/fbd8580b87b6b29578f3a4a0f9249128a7de64c9/previews/volumes/13_auroral_curtain.jpg) |
-| `mechanical/02` | `sculpt/14` | `volumes/13` |
-
-## 五项核心能力
-
-- **按关键词找作品**：支持中英文关键词检索，目录覆盖上游 653 个编号作品与 347 个 showcase，共 1,000 个作品。
-- **先读清运行要求**：查看真实源码、uniform 类型与默认值、依赖、预览策略和已知限制，选择适合目标环境的效果。
-- **导出可编辑工程**：按固定提交校验源码长度与 Git blob SHA，输出 `main.frag`、项目元数据及所需依赖，保留来源与版权文件。
-- **生成本地预览**：构建独立 WebGL2 HTML，提供播放、受支持的参数调节与 PNG 下载；修改导出的 GLSL 后可重新构建。
-- **接入不同模型宿主**：完整 Skill、Python CLI、stdio MCP 与 function-call bridge 共用同一个执行核心。
+一个统一的 Python 入口，将检索、运行要求检查、项目初始化和本地预览串起来。模板固定项目结构、设计简报与交付记录；设计师和智能体可以在这个基础上继续修改 GLSL、检查画面并交付作品。
 
 ## 快速开始
 
-**Shader 实现位于 `skills/glsl-studio` 分支。当前 `main` 不包含这些 Shader 脚本，请按下面的分支克隆命令开始。**
-
-需要 Python 3.10+；核心仅使用 Python 标准库。浏览器预览需要 WebGL2。
+需要 **Python 3.10+**；核心使用 Python 标准库。首次准备工具链和获取 Shader 源码需要联网，本地预览需要支持 WebGL2 的浏览器。
 
 ```bash
-git clone --branch skills/glsl-studio --single-branch https://github.com/jianbaorui07-dot/hi.git koryao-shader-studio
-cd koryao-shader-studio
-python3 skills/koryao-shader-studio/scripts/shader_tool.py doctor
-python3 skills/koryao-shader-studio/scripts/shader_tool.py search "齿轮 金属" --limit 5
-python3 skills/koryao-shader-studio/scripts/shader_tool.py inspect mechanical/02
-python3 skills/koryao-shader-studio/scripts/shader_tool.py export mechanical/02 --out ../gear-project
-python3 skills/koryao-shader-studio/scripts/shader_tool.py build ../gear-project
+git clone --depth 1 https://github.com/jianbaorui07-dot/KORYAO-Shader-Studio.git
+cd KORYAO-Shader-Studio
+python3 tools/studio.py setup
+python3 tools/studio.py templates
+python3 tools/studio.py plan --template shader-study --name gear-study
+python3 tools/studio.py init --template shader-study --name gear-study --out ../gear-study
 ```
 
-在浏览器中打开 `../gear-project/index.html`。工程位于仓库外；编辑其中的 `main.frag` 后，重新运行最后一条 `build` 命令。
+在浏览器中打开 `../gear-study/index.html`。`setup` 按[工具链锁定文件](templates/toolchain.lock.json)准备完整 Skill，校验文件长度与 Git blob SHA，并将它放在仓库外缓存；`init` 创建可编辑的项目，同时保留原作来源与许可。
 
-完整分支 checkout 可直接读取同仓库的原始素材。单独安装 Skill 时，工具按需获取固定版本的公开源文件并校验缓存；完全离线使用需提供完整源码或预先填充缓存。详见 [Skill 说明](https://github.com/jianbaorui07-dot/hi/blob/skills/glsl-studio/skills/koryao-shader-studio/SKILL.md)。
+编辑项目中的 `main.frag` 后，重新生成预览：
 
-## 模型接入：三种路由
+```bash
+python3 tools/studio.py build ../gear-study
+```
 
-| 路由 | 使用方式 | 适用宿主示例 |
+Windows 可将 `python3` 换成可用的 `python` 或 `py -3`。目标目录应为仓库外的新目录或空目录。完整输入、输出与离线方式见[模板指南](docs/TEMPLATES.md)。
+
+## 四种项目模板
+
+| 模板 ID | 适合做什么 | 默认 Shader |
 | --- | --- | --- |
-| 原生 Skill | 安装完整的 `skills/koryao-shader-studio` 文件夹，加载说明与配套脚本。 | Claude Code 中的 Opus、ChatGPT/Codex，或支持 Skills 的 Astra 宿主。 |
-| stdio MCP | 启动 `scripts/mcp_server.py`，配置项目工作区，由客户端调用工具。 | 支持本地 stdio MCP 的客户端；模型由宿主选择。 |
-| Function calling | 使用 `--tools-json` 获取函数定义，由宿主执行 `--call-json` 并回传工具结果。 | DeepSeek API 或其他支持工具调用的应用。 |
+| `shader-study` | 单个效果的研究、修改和演示 | `mechanical/02` · 渐开线齿轮 |
+| `material-study` | 观察结构、光影与材质表现 | `sculpt/14` · 切面雕刻 |
+| `web-background` | 为网页背景准备视觉研究与集成简报 | `volumes/13` · 极光帷幕 |
+| `motion-study` | 规划运动节奏与后续镜头制作 | `mechanical/02` · 渐开线齿轮 |
 
-现有 7 个 MCP 工具是 `shader_stats`、`shader_search`、`shader_inspect`、`shader_export`、`shader_build`、`shader_validate`、`shader_doctor`。其中没有通用文件写入/编辑工具或浏览器渲染工具；纯 MCP 接入需要宿主另配文件编辑与 WebGL2 浏览器能力，才能完成源码修改和实际画面检查。
+每个模板生成统一的 **GLSL + HTML 预览 + `brief.md` + `delivery.json`**。尺寸、配色、用途等设计意图写入简报；初始化保留原始 Shader，后续修改与实测单独记录。`motion-study` 生成动画研究项目和交付计划，MP4 需要后续实际渲染与编码。
 
-三种接入接口已提供；**Opus、Astra、DeepSeek 的具体客户端端到端联调尚待完成**。实际模型 ID 与密钥由宿主配置。配置步骤见 [客户端接入指南](https://github.com/jianbaorui07-dot/hi/blob/skills/glsl-studio/skills/koryao-shader-studio/references/clients.md)。
+有明确效果需求时，先检索、检查，再把真实 ID 传入模板：
 
-## 已完成的验证
+```bash
+python3 tools/studio.py search "齿轮 金属" --limit 5
+python3 tools/studio.py inspect mechanical/02
+python3 tools/studio.py init --template shader-study --shader mechanical/02 --out ../custom-study
+```
 
-[这次 GitHub Actions 运行](https://github.com/jianbaorui07-dot/hi/actions/runs/49331224980) 已通过 **32 项集成测试**，以及 **8 个代表作品在 64 px 宽度下的 WebGL2 软件渲染检查**，包含真实编译、链接、绘制与像素读取。工作流保存测试日志和渲染 PNG。
+## 同一流程，供不同模型宿主使用
 
-这些结果覆盖工具行为与代表样本。完整验证口径见 [validation.md](https://github.com/jianbaorui07-dot/hi/blob/skills/glsl-studio/skills/koryao-shader-studio/references/validation.md)。
+推荐顺序：**读取需求 → 选模板 → 检索并检查 Shader → 初始化项目 → 修改与重建 → 查看实际画面 → 记录交付结果**。
 
-### 当前预览范围
+| 接入方式 | 入口 | 用途 |
+| --- | --- | --- |
+| Python CLI | `tools/studio.py` | 在当前主分支规划和创建模板项目；适合能执行命令的智能体与人工工作流。 |
+| 完整 Skill | [固定版本 Skill](https://github.com/jianbaorui07-dot/KORYAO-Shader-Studio/tree/18f59d179ff17966e3bd93277ae3af71ea507ab3/skills/koryao-shader-studio) | 由支持 Skills 的宿主加载完整文件夹及说明。 |
+| stdio MCP | Skill 中的 `scripts/mcp_server.py` | 调用检索、检查、导出、构建等已有 7 个 Shader 工具。 |
+| Function calling | 同一 MCP 脚本的 JSON bridge | 让支持函数调用的宿主执行工具并回传结果。 |
 
-| 作品或输出 | 当前行为 |
+Opus、Astra、DeepSeek 等模型可由各自宿主接入这些接口；具体模型 ID、工具执行权限和文件访问能力由宿主配置。项目模板命令属于主分支 CLI，现有 MCP 的 7 个工具保持原接口。具体客户端的端到端兼容性，应以实际联调记录为准。
+
+## 代码与来源如何组织
+
+| 位置 | 内容 |
 | --- | --- |
-| `showcases/sdf2d/fn-121-jfaStep2D` | 需要 ping-pong 多 pass，默认不生成 HTML 预览。 |
-| `showcases/foliage/fn-226-foliageSampleContact` | 缺少所需 contact-field 纹理输入，默认不生成 HTML 预览。 |
-| `interfaces/01`–`interfaces/10` | 默认 **camera-only**，关闭 receiver；完整接收面焦散需要额外累积 pass。 |
-| PNG / 视频 | PNG 从实际浏览器画面下载；视频需另配帧渲染与编码器，`build` 本身生成 HTML。 |
+| 当前 `main` | 项目入口、模板定义、测试、文档和旧版 JSONL 元数据工具。 |
+| [`skills/glsl-studio`](https://github.com/jianbaorui07-dot/KORYAO-Shader-Studio/tree/skills/glsl-studio) | 既有 Shader Skill、检索目录、CLI、MCP、预览宿主与验证脚本。 |
+| [`backup/glsl-studies/main`](https://github.com/jianbaorui07-dot/KORYAO-Shader-Studio/tree/backup/glsl-studies/main) | 原作固定备份，保留上游来源与署名。 |
+| 仓库外的缓存和项目目录 | 按需准备的工具链、经过校验的 Shader 源码和你的可编辑作品。 |
 
-各类作品的输入、依赖与特殊处理见 [源码与渲染约定](https://github.com/jianbaorui07-dot/hi/blob/skills/glsl-studio/skills/koryao-shader-studio/references/source-contracts.md)。
+模板入口锁定 Skill 提交 **`18f59d179ff17966e3bd93277ae3af71ea507ab3`**；Shader 源码锁定上游提交 **`fbd8580b87b6b29578f3a4a0f9249128a7de64c9`**。已有目录包含 653 个编号作品与 347 个 showcase，共 1,000 个作品。主分支记录执行接口与锁定信息，素材目录和原作文件沿用独立来源分支。
 
-## 来源与版权
+## 原作参考
 
-原作品集来自 **Gökay Aydoğan** 的 [gokayfem/glsl-studies](https://github.com/gokayfem/glsl-studies)，具体来源说明保留在上游 `credit.md` 与第三方声明中。KORYAO 新增检索、来源校验、工程导出、预览宿主与模型接口集成；目录中的 1,000 个作品保留原作署名。
+下面是 **Gökay Aydoğan / GLSL Studies** 在固定源码版本中的原作预览，便于选择研究方向。
 
-- **固定来源提交**：`fbd8580b87b6b29578f3a4a0f9249128a7de64c9`。
-- **原始备份**：[`backup/glsl-studies/main`](https://github.com/jianbaorui07-dot/hi/tree/backup/glsl-studies/main) 保持上述提交；[备份 Release](https://github.com/jianbaorui07-dot/hi/releases/tag/backup-glsl-studies-20261214-fbd8580-49318310627-1) 提供完整源码、Git bundle 和原始预览。
-- **工具与素材许可**：集成工具层见 [Skill LICENSE](https://github.com/jianbaorui07-dot/hi/blob/skills/glsl-studio/skills/koryao-shader-studio/LICENSE)；上游源码沿用 [原许可证](https://github.com/jianbaorui07-dot/hi/blob/skills/glsl-studio/skills/koryao-shader-studio/references/UPSTREAM-LICENSE.txt) 与 [第三方声明](https://github.com/jianbaorui07-dot/hi/blob/skills/glsl-studio/skills/koryao-shader-studio/references/UPSTREAM-NOTICES.md)。导出工程保留 `upstream/LICENSE.txt`、`upstream/THIRD_PARTY_NOTICES.md` 和 `upstream/credit.md`。
+| 渐开线齿轮 · Mechanical | 切面雕刻 · Sculpt | 极光帷幕 · Volumes |
+| :---: | :---: | :---: |
+| ![Gökay Aydoğan 原作：渐开线齿轮](https://raw.githubusercontent.com/jianbaorui07-dot/KORYAO-Shader-Studio/fbd8580b87b6b29578f3a4a0f9249128a7de64c9/previews/mechanical/02_involute_gear_pair.jpg) | ![Gökay Aydoğan 原作：切面雕刻](https://raw.githubusercontent.com/jianbaorui07-dot/KORYAO-Shader-Studio/fbd8580b87b6b29578f3a4a0f9249128a7de64c9/previews/sculpt/14_trimfacet.jpg) | ![Gökay Aydoğan 原作：极光帷幕](https://raw.githubusercontent.com/jianbaorui07-dot/KORYAO-Shader-Studio/fbd8580b87b6b29578f3a4a0f9249128a7de64c9/previews/volumes/13_auroral_curtain.jpg) |
+
+## 验证与预览范围
+
+当前提交的测试结果见 [GitHub Actions](https://github.com/jianbaorui07-dot/KORYAO-Shader-Studio/actions)。在本地运行主分支测试：
+
+```bash
+python3 -m unittest discover -s tests -v
+git diff --check
+```
+
+**历史记录：**[技能分支运行 49331224980](https://github.com/jianbaorui07-dot/KORYAO-Shader-Studio/actions/runs/49331224980) 对应提交 `18f59d179ff17966e3bd93277ae3af71ea507ab3`，记录了 32 项集成测试和 8 个代表作品在 64 px 宽度下的 WebGL2 软件渲染检查。这个记录适用于当时的工具链和样本；本次模板入口的状态以当前提交的 CI 为准。
+
+HTML 生成、Shader 编译、GPU 绘制与视觉验收是不同步骤。打开实际预览、检查编译报告与画面后，再更新交付记录；未运行的检查保留为未运行。
+
+部分作品需要多 pass 或额外纹理，模板初始化会根据运行策略拒绝当前宿主无法完整支持的情况。`interfaces/01`–`interfaces/10` 的预览为 camera-only；完整接收面焦散另需累积 pass。细节见[运行约定](https://github.com/jianbaorui07-dot/KORYAO-Shader-Studio/blob/18f59d179ff17966e3bd93277ae3af71ea507ab3/skills/koryao-shader-studio/references/source-contracts.md)与[验证口径](https://github.com/jianbaorui07-dot/KORYAO-Shader-Studio/blob/18f59d179ff17966e3bd93277ae3af71ea507ab3/skills/koryao-shader-studio/references/validation.md)。
+
+## 来源与许可
+
+原作品集来自 **Gökay Aydoğan** 的 [gokayfem/glsl-studies](https://github.com/gokayfem/glsl-studies)。KORYAO 提供检索、来源校验、工程导出、预览宿主、模型接口和项目模板；原作保留原作者署名及其第三方声明。
+
+- 主分支原创工具与文档见 [LICENSE](LICENSE)、[来源登记](PROVENANCE.md)和[发布规则](PUBLICATION_POLICY.md)。
+- Skill 工具层沿用其 [LICENSE](https://github.com/jianbaorui07-dot/KORYAO-Shader-Studio/blob/18f59d179ff17966e3bd93277ae3af71ea507ab3/skills/koryao-shader-studio/LICENSE)。
+- 导出工程保留 `upstream/LICENSE.txt`、`upstream/THIRD_PARTY_NOTICES.md`、`upstream/credit.md`，具体素材使用应以这些文件为准。
 
 <details>
-<summary>旧版工具：Offline Visual Reference Toolkit（main 分支）</summary>
+<summary>旧版 JSONL 元数据工具</summary>
 
-`main` 仍保留早期的 JSONL 元数据工具，用于校验、统计和检索用户提供的视觉参考元数据。需要 Python 3.10+，仅使用标准库；演示脚本生成三条合成记录。
+原有离线元数据工具继续保留，处理用户提供的 JSONL 文件。演示使用合成记录：
 
-```sh
-python examples/generate_demo.py > demo.jsonl
-python tools/catalog.py check demo.jsonl
-python tools/catalog.py stats demo.jsonl
-python tools/catalog.py search demo.jsonl blue --category layout --limit 2
-python -m unittest discover -s tests -v
+```bash
+python3 examples/generate_demo.py > ../demo.jsonl
+python3 tools/catalog.py check ../demo.jsonl
+python3 tools/catalog.py stats ../demo.jsonl
+python3 tools/catalog.py search ../demo.jsonl blue --category layout --limit 2
 ```
 
-此分支根目录的 [LICENSE](LICENSE) 仅覆盖该旧工具、其原有文档与合成示例，不扩张到上游 Shader 素材或其他第三方作品。旧工具的背景见 [PROVENANCE.md](PROVENANCE.md)。
-
 </details>
-
-## 后续计划
-
-- [ ] **项目编辑**：增加面向导出工程的 GLSL 文件编辑接口。
-- [ ] **自动渲染**：接通浏览器截图、帧序列渲染与视频编码，输出可核对的渲染结果。
-- [ ] **实际客户端联调**：在选定的 Opus、Astra、DeepSeek 宿主中完成端到端运行，并发布验证记录。

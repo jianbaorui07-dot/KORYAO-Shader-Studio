@@ -1,0 +1,73 @@
+{
+  "schema_version": 1,
+  "templates": [
+    {
+      "id": "shader-study",
+      "title": "Shader 研究 / Shader study",
+      "description": "从一个可播放作品开始，记录结构、参数、修改与验证。",
+      "default_shader": "mechanical/02",
+      "design_intent": {
+        "use": "学习、教学与单个视觉效果的迭代。",
+        "composition": "先保留原作默认取景，再记录需要调整的比例与重点。",
+        "palette": "保留原作配色；在修改记录中列出后续颜色调整。",
+        "motion": "检查静止首帧与至少两个不同时间的画面。"
+      },
+      "acceptance": [
+        "原始 main.frag、来源提交和版权文件保持可追溯。",
+        "在实际 WebGL2 浏览器中检查编译、链接、绘制与可见画面。",
+        "对修改后的源码重新 build，并说明具体修改。"
+      ]
+    },
+    {
+      "id": "material-study",
+      "title": "材质研究 / Material study",
+      "description": "统一记录材质、块面、灯光与观察角度的设计要求。",
+      "default_shader": "sculpt/14",
+      "design_intent": {
+        "use": "材质和块面语言研究、设计参考与参数试验。",
+        "composition": "保留原作取景，先观察轮廓、接触阴影和大块面。",
+        "palette": "保留原作颜色；需要时分别记录颜色与光照修改。",
+        "motion": "按实际支持的控制检查不同灯光、相机与动画时间。"
+      },
+      "acceptance": [
+        "独立预览源与可选 library.glsl 的用途已区分。",
+        "材质变化没有掩盖几何轮廓和阴影关系。",
+        "最终说明指出已执行的验证和未实现的材质要求。"
+      ]
+    },
+    {
+      "id": "web-background",
+      "title": "网页背景 / Web background",
+      "description": "为网页背景整理构图、文字可读性与性能检查要求。",
+      "default_shader": "volumes/13",
+      "design_intent": {
+        "use": "网站首页、展示页或交互画面的背景视觉。",
+        "composition": "预览保留原作比例；响应式裁切、文字安全区需后续适配。",
+        "palette": "结合目标页面检查文字对比度；初始化时不改变原作颜色。",
+        "motion": "检查播放负载；页面集成时补充暂停和减少动态效果的处理。"
+      },
+      "acceptance": [
+        "检查目标页面比例下的构图和文字可读性。",
+        "在目标设备测量性能，不能仅依据桌面预览作结论。",
+        "页面集成、响应式和动态效果偏好支持需单独验证。"
+      ]
+    },
+    {
+      "id": "motion-study",
+      "title": "动态研究 / Motion study",
+      "description": "生成可编辑动画预览，并统一镜头意图与后续视频交付记录。",
+      "default_shader": "mechanical/02",
+      "design_intent": {
+        "use": "动态设计、镜头试验与后续影片制作的前期素材。",
+        "composition": "记录目标画幅、镜头重点与字幕安全区；初始化不改变原作比例。",
+        "palette": "保留原作配色，后续调色单独记录。",
+        "motion": "记录目标时长和节奏；不要假定所有作品都能无缝循环。"
+      },
+      "acceptance": [
+        "至少检查两个动画时间和需要的运动区间。",
+        "HTML 预览不等于帧序列或 MP4，视频编码状态保持 not_run。",
+        "视频交付前另行渲染、编码，并核对真实时长、尺寸和播放。"
+      ]
+    }
+  ]
+}

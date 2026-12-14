@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: 项目模板指南
+    url: https://github.com/jianbaorui07-dot/KORYAO-Shader-Studio/blob/main/docs/TEMPLATES.md
+    about: 查看模板选择、可复制命令、输出文件和离线使用方式。
+  - name: 模型宿主接入指南
+    url: https://github.com/jianbaorui07-dot/KORYAO-Shader-Studio/blob/18f59d179ff17966e3bd93277ae3af71ea507ab3/skills/koryao-shader-studio/references/clients.md
+    about: 查看现有 Skill、stdio MCP 和函数调用接口。

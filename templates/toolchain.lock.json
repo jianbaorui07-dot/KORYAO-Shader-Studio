@@ -1,0 +1,89 @@
+{
+  "schema_version": 1,
+  "repository": "jianbaorui07-dot/KORYAO-Shader-Studio",
+  "commit": "18f59d179ff17966e3bd93277ae3af71ea507ab3",
+  "source_commit": "fbd8580b87b6b29578f3a4a0f9249128a7de64c9",
+  "skill_path": "skills/koryao-shader-studio",
+  "files": [
+    {
+      "path": ".gitignore",
+      "size": 19,
+      "git_blob_sha": "7a60b85e148f80966a550e5ab6a762a907c69ca6"
+    },
+    {
+      "path": "LICENSE",
+      "size": 1284,
+      "git_blob_sha": "b30c9b1fd071625fae934a9fe6a686e51d55a5ee"
+    },
+    {
+      "path": "SKILL.md",
+      "size": 7566,
+      "git_blob_sha": "175499f50962fe8c37ed32048a1306d6a4154669"
+    },
+    {
+      "path": "agents/openai.yaml",
+      "size": 333,
+      "git_blob_sha": "999b7c1c6d0a836889605e0b6c62967af5edfb81"
+    },
+    {
+      "path": "assets/catalog.json",
+      "size": 779868,
+      "git_blob_sha": "13f9196d3bc63761a1215e173addf1742c449e12"
+    },
+    {
+      "path": "assets/source-files.json",
+      "size": 145009,
+      "git_blob_sha": "38208bb03adfd0b0ce88c1b15b878f2de86558a1"
+    },
+    {
+      "path": "assets/viewer.html",
+      "size": 30528,
+      "git_blob_sha": "b6748dd8ad3abdfc50746d680bb3d07546157895"
+    },
+    {
+      "path": "references/UPSTREAM-LICENSE.txt",
+      "size": 1072,
+      "git_blob_sha": "89916c719ec72950431815826e03649c6a2b0ffe"
+    },
+    {
+      "path": "references/UPSTREAM-NOTICES.md",
+      "size": 13834,
+      "git_blob_sha": "b86568af686887e4f5205fc120f8ffb486edc85a"
+    },
+    {
+      "path": "references/clients.md",
+      "size": 5244,
+      "git_blob_sha": "23f0850e9d52fa1f6f11d5b9697019bad8a193b0"
+    },
+    {
+      "path": "references/origin.md",
+      "size": 1287,
+      "git_blob_sha": "6027b5d0ba629045acdccafb146e106da83ec11c"
+    },
+    {
+      "path": "references/source-contracts.md",
+      "size": 4998,
+      "git_blob_sha": "5e7907ee0c12f4d1126ea4b1cbb2dc322d1ae8b9"
+    },
+    {
+      "path": "references/validation.md",
+      "size": 3549,
+      "git_blob_sha": "2aea9a0572f47f1be5e215e33caff661b3d79a95"
+    },
+    {
+      "path": "scripts/mcp_server.py",
+      "size": 20786,
+      "git_blob_sha": "4e6ee7ff7ece4b038ac73e4d1d9884524891886a"
+    },
+    {
+      "path": "scripts/shader_core.py",
+      "size": 21736,
+      "git_blob_sha": "2663d1f1bf57ea6c54bead44b20aeda0c807ea2b"
+    },
+    {
+      "path": "scripts/shader_tool.py",
+      "size": 3326,
+      "git_blob_sha": "fe2fd007fd2969642c351ba361f595666ce974d8"
+    }
+  ]
+}
