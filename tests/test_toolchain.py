@@ -10,6 +10,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import types
 import unittest
 from unittest import mock
 import urllib.error
@@ -26,16 +27,16 @@ class CheckedInLockTests(unittest.TestCase):
     def test_lock_pins_the_complete_skill_snapshot(self):
         lock = toolchain.read_lock()
         self.assertEqual(lock["repository"], "jianbaorui07-dot/KORYAO-Shader-Studio")
-        self.assertEqual(lock["commit"], "18f59d179ff17966e3bd93277ae3af71ea507ab3")
+        self.assertEqual(lock["commit"], "07cc6a9f05ddb35359634de0b12bda1323cddc3f")
         self.assertEqual(lock["source_commit"], "fbd8580b87b6b29578f3a4a0f9249128a7de64c9")
         self.assertEqual(lock["skill_path"], "skills/koryao-shader-studio")
         expected = {
             ".gitignore", "LICENSE", "SKILL.md", "agents/openai.yaml",
-            "assets/catalog.json", "assets/source-files.json", "assets/viewer.html",
+            "assets/catalog.json", "assets/icon.svg", "assets/source-files.json", "assets/viewer.html",
             "references/UPSTREAM-LICENSE.txt", "references/UPSTREAM-NOTICES.md",
-            "references/clients.md", "references/origin.md",
+            "references/clients.md", "references/origin.md", "references/project-editing.md",
             "references/source-contracts.md", "references/validation.md",
-            "scripts/mcp_server.py", "scripts/shader_core.py", "scripts/shader_tool.py",
+            "scripts/mcp_server.py", "scripts/shader_core.py", "scripts/shader_render.py", "scripts/shader_tool.py",
         }
         self.assertEqual({record["path"] for record in lock["files"]}, expected)
         self.assertEqual(len(lock["files"]), len(expected))
@@ -54,6 +55,7 @@ class ToolchainTests(unittest.TestCase):
         self.cache = self.base / "cache"
         self.source_commit = "b" * 40
         core = (
+            "CORE_IDENTITY = object()\n"
             "class ShaderLibrary:\n"
             "    def __init__(self, source_root=None, cache_dir=None, offline=False):\n"
             "        self.source_root = source_root\n"
@@ -62,6 +64,15 @@ class ToolchainTests(unittest.TestCase):
             f"        self.commit = {self.source_commit!r}\n"
             "        self.catalog = {'backup_repository': 'original/upstream'}\n"
             "        self.loaded_from = __file__\n"
+            "        self.core_identity = CORE_IDENTITY\n"
+            "    def render(self):\n"
+            "        from shader_render import render_project\n"
+            "        return render_project(self)\n"
+        )
+        renderer = (
+            "from shader_core import CORE_IDENTITY\n"
+            "def render_project(library):\n"
+            "    return {'core_identity': CORE_IDENTITY, 'loaded_from': __file__}\n"
         )
         self.files = {
             "SKILL.md": b"# Synthetic toolchain fixture\n",
@@ -72,6 +83,7 @@ class ToolchainTests(unittest.TestCase):
             "references/UPSTREAM-LICENSE.txt": b"Synthetic upstream license.\n",
             "references/UPSTREAM-NOTICES.md": b"Synthetic upstream notices.\n",
             "scripts/shader_core.py": core.encode(),
+            "scripts/shader_render.py": renderer.encode(),
         }
         self.lock = {
             "schema_version": 1,
@@ -156,7 +168,8 @@ class ToolchainTests(unittest.TestCase):
             ("skill_path", "different/skill"),
             ("files", []),
             ("files", self.lock["files"] + [self.lock["files"][0]]),
-            ("files", self.lock["files"][:-1]),
+            ("files", [record for record in self.lock["files"] if record["path"] != "scripts/shader_core.py"]),
+            ("files", [record for record in self.lock["files"] if record["path"] != "scripts/shader_render.py"]),
         ]
         for field, value in cases:
             with self.subTest(field=field, value=value):
@@ -462,6 +475,75 @@ class ToolchainTests(unittest.TestCase):
         self.assertFalse(self.target.exists())
         self.urlopen.assert_not_called()
 
+    def test_renderer_import_remains_available_after_library_creation(self):
+        skill = self.write_tree(self.base / "external-skill")
+        original_path = sys.path[:]
+        library = toolchain.make_library(skill_root=skill, cache_dir=self.cache, offline=True)
+        result = library.render()
+        self.assertIs(result["core_identity"], library.core_identity)
+        self.assertEqual(result["loaded_from"], str(skill / "scripts/shader_render.py"))
+        self.assertEqual(sys.path, original_path)
+        self.urlopen.assert_not_called()
+
+    def test_preloaded_shader_modules_cannot_replace_verified_modules(self):
+        skill = self.write_tree(self.base / "external-skill")
+        foreign_core = types.ModuleType("shader_core")
+        foreign_core.CORE_IDENTITY = object()
+        foreign_render = types.ModuleType("shader_render")
+        foreign_render.render_project = mock.Mock(side_effect=AssertionError("Unverified renderer executed"))
+        with mock.patch.dict(sys.modules, {"shader_core": foreign_core, "shader_render": foreign_render}):
+            library = toolchain.make_library(skill_root=skill, cache_dir=self.cache, offline=True)
+            result = library.render()
+            self.assertIs(result["core_identity"], library.core_identity)
+            self.assertIsNot(result["core_identity"], foreign_core.CORE_IDENTITY)
+            self.assertEqual(result["loaded_from"], str(skill / "scripts/shader_render.py"))
+            self.assertIs(sys.modules["shader_core"], foreign_core)
+            self.assertIs(sys.modules["shader_render"], foreign_render)
+        foreign_render.render_project.assert_not_called()
+        self.urlopen.assert_not_called()
+
+    def test_two_verified_roots_keep_their_lazy_imports_isolated(self):
+        first_skill = self.write_tree(self.base / "first-skill")
+        second_skill = self.write_tree(self.base / "second-skill")
+        first = toolchain.make_library(skill_root=first_skill, cache_dir=self.cache, offline=True)
+        second = toolchain.make_library(skill_root=second_skill, cache_dir=self.cache, offline=True)
+        # Load the second renderer first, then return to the earlier library.
+        second_result = second.render()
+        first_result = first.render()
+        self.assertIs(first_result["core_identity"], first.core_identity)
+        self.assertIs(second_result["core_identity"], second.core_identity)
+        self.assertIsNot(first.core_identity, second.core_identity)
+        self.assertEqual(first_result["loaded_from"], str(first_skill / "scripts/shader_render.py"))
+        self.assertEqual(second_result["loaded_from"], str(second_skill / "scripts/shader_render.py"))
+        self.assertIs(first.render()["core_identity"], first.core_identity)
+        self.urlopen.assert_not_called()
+
+    def test_lazy_renderer_executes_captured_verified_bytes(self):
+        skill = self.write_tree(self.base / "external-skill")
+        library = toolchain.make_library(skill_root=skill, cache_dir=self.cache, offline=True)
+        for name in ("shader_core.py", "shader_render.py"):
+            (skill / "scripts" / name).write_text(
+                "raise RuntimeError('Unverified replacement executed')\n", encoding="utf-8",
+            )
+        result = library.render()
+        self.assertIs(result["core_identity"], library.core_identity)
+        self.assertEqual(result["loaded_from"], str(skill / "scripts/shader_render.py"))
+        self.urlopen.assert_not_called()
+
+    def test_tampered_renderer_is_rejected_before_core_execution(self):
+        marker = self.base / "unexpected-core-execution"
+        prefix = f"from pathlib import Path\nPath({str(marker)!r}).touch()\n".encode()
+        self.files["scripts/shader_core.py"] = prefix + self.files["scripts/shader_core.py"]
+        self.lock["files"] = [git_record(path, data) for path, data in self.files.items()]
+        self.write_lock()
+        self.write_tree()
+        renderer = self.target / "scripts/shader_render.py"
+        original = renderer.read_bytes()
+        renderer.write_bytes(b"!" + original[1:])
+        self.assert_error("toolchain_hash_mismatch", toolchain.make_library, cache_dir=self.cache)
+        self.assertFalse(marker.exists())
+        self.urlopen.assert_not_called()
+
     def test_tampered_executable_is_rejected_before_execution(self):
         self.write_tree()
         marker = self.base / "unexpected-execution"
@@ -473,18 +555,20 @@ class ToolchainTests(unittest.TestCase):
 
     def test_execution_uses_the_verified_bytes(self):
         skill = self.write_tree(self.base / "external-skill")
-        original_verify = toolchain.verify_toolchain
+        original_verify = toolchain._verified_files
 
         def verify_then_change_disk(root, lock):
             verified = original_verify(root, lock)
-            (root / "scripts/shader_core.py").write_text(
-                "raise RuntimeError('Unverified bytes executed')\n", encoding="utf-8",
-            )
+            for name in ("shader_core.py", "shader_render.py"):
+                (root / "scripts" / name).write_text(
+                    "raise RuntimeError('Unverified bytes executed')\n", encoding="utf-8",
+                )
             return verified
 
-        with mock.patch.object(toolchain, "verify_toolchain", side_effect=verify_then_change_disk):
+        with mock.patch.object(toolchain, "_verified_files", side_effect=verify_then_change_disk):
             library = toolchain.make_library(skill_root=skill, cache_dir=self.cache, offline=True)
         self.assertEqual(library.commit, self.source_commit)
+        self.assertIs(library.render()["core_identity"], library.core_identity)
         self.urlopen.assert_not_called()
 
     def test_toolchain_source_snapshot_must_match_the_lock(self):

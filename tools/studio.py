@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import stat
 import tempfile
 
 if __package__:
@@ -19,6 +20,9 @@ else:
 ROOT = Path(__file__).resolve().parent.parent
 MANIFEST_PATH = ROOT / "templates" / "projects.json"
 GENERATOR = "koryao-studio-template/1"
+MAX_DELIVERY_BYTES = 1024 * 1024
+MAX_FRAGMENT_BYTES = 2 * 1024 * 1024
+MAX_SETTINGS_BYTES = 16 * 1024
 PREVIEW_POLICIES = {"single_pass", "single_pass_procedural", "camera_only"}
 BASE_FILES = [
     "README.md", "brief.md", "delivery.json", "index.html", "main.frag",
@@ -134,7 +138,51 @@ def _empty_destination(path):
 
 
 def _write_json(path, value):
-    path.write_text(json.dumps(value, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    path.write_text(json.dumps(value, ensure_ascii=False, indent=2, allow_nan=False) + "\n", encoding="utf-8")
+
+
+def _read_regular_file(path, maximum, code, symlink_code, size_code=None):
+    """Read bounded local input without following file or directory symlinks."""
+    path = Path(path).expanduser().absolute()
+    for part in (path, *path.parents):
+        if part.is_symlink():
+            raise StudioError(symlink_code, str(path) + " must be a regular local file without symbolic links.")
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+    try:
+        with os.fdopen(os.open(path, flags), "rb") as handle:
+            info = os.fstat(handle.fileno())
+            if not stat.S_ISREG(info.st_mode):
+                raise StudioError(code, str(path) + " must be a regular local file.")
+            if info.st_size > maximum:
+                raise StudioError(size_code or code, str(path) + " exceeds the supported byte limit.")
+            data = handle.read(maximum + 1)
+    except OSError as error:
+        raise StudioError(code, "Cannot read " + str(path) + ": " + str(error)) from error
+    if len(data) > maximum:
+        raise StudioError(size_code or code, str(path) + " exceeds the supported byte limit.")
+    return data
+
+
+def _json_pairs(pairs):
+    result = {}
+    for name, value in pairs:
+        if name in result:
+            raise ValueError("Repeated JSON key: " + name)
+        result[name] = value
+    return result
+
+
+def _json_constant(value):
+    raise ValueError("Invalid JSON constant: " + value)
+
+
+def _load_json(text):
+    # Parsing is strict; project settings and shader semantics belong to core.
+    return json.loads(text, object_pairs_hook=_json_pairs, parse_constant=_json_constant)
+
+
+def _read_input(path, maximum):
+    return _read_regular_file(path, maximum, "invalid_input", "input_symlink", "input_too_large").decode("utf-8")
 
 
 def _brief(plan, project):
@@ -236,32 +284,105 @@ def init_project(library, template_id, output_dir, shader_id=None, name=None):
             target.mkdir()
 
 
+def _read_delivery(target):
+    delivery_path = target / "delivery.json"
+    if not delivery_path.exists() and not delivery_path.is_symlink():
+        return None
+    data = _read_regular_file(delivery_path, MAX_DELIVERY_BYTES, "invalid_delivery", "delivery_symlink")
+    try:
+        candidate = _load_json(data.decode("utf-8"))
+    except ValueError as error:
+        raise StudioError("invalid_delivery", "Cannot read delivery.json: " + str(error)) from error
+    if isinstance(candidate, dict) and candidate.get("generator") == GENERATOR:
+        return candidate, data
+    return None
+
+
+def _sync_delivery(target, previous, state, render=None):
+    if previous is None:
+        return False
+    delivery, original = previous
+    delivery = dict(delivery)
+    delivery.update(validation=state["validation"], files=_files(target), video_encoding="not_run")
+    for field in ("source_sha256", "current_fragment_sha256", "revision", "settings", "effective_settings",
+                  "modified_from_upstream", "html_stale", "build_needed"):
+        if field in state:
+            delivery[field] = state[field]
+    # Old frame evidence cannot stand in for a fresh build or source/settings
+    # update. The actual renderer remains responsible for evidence validation.
+    delivery.pop("last_render", None)
+    if render is not None:
+        fields = ("status", "source_sha256", "revision", "report_file", "png_file", "png_sha256", "png_bytes",
+                  "pixel_sha256", "width", "height", "time", "renderer", "reason", "project_recording")
+        delivery["last_render"] = {field: render[field] for field in fields if field in render}
+    data = (json.dumps(delivery, ensure_ascii=False, indent=2, allow_nan=False) + "\n").encode("utf-8")
+    if len(data) > MAX_DELIVERY_BYTES:
+        raise StudioError("invalid_delivery", "Updated delivery.json exceeds the supported byte limit; project work was kept.")
+    _external_path(target)
+    temporary = None
+    try:
+        with tempfile.NamedTemporaryFile(dir=target, prefix=".delivery-", delete=False) as handle:
+            temporary = Path(handle.name)
+            handle.write(data)
+        current = _read_delivery(target)
+        if current is None or current[1] != original:
+            raise StudioError("delivery_changed", "delivery.json changed while this operation was running; project work was kept and the edited delivery file was not replaced.")
+        os.replace(temporary, target / "delivery.json")
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
+    return True
+
+
+def _with_delivery(library, target, previous, result, render=False):
+    updated = False
+    if previous is not None:
+        # Re-read current source/settings: a render can finish after a newer
+        # edit, and its result must not validate that newer project revision.
+        state = library.project_read(str(target))
+        updated = _sync_delivery(target, previous, state, result if render else None)
+    return {**result, "delivery_updated": updated}
+
+
+def read_project(library, project_dir):
+    return library.project_read(str(_external_path(project_dir)))
+
+
+def update_project(library, project_dir, expected_sha256, source_file=None, settings_file=None):
+    target = _external_path(project_dir)
+    delivery = _read_delivery(target)
+    updates = {}
+    if source_file is not None:
+        updates["fragment_source"] = _read_input(source_file, MAX_FRAGMENT_BYTES)
+    if settings_file is not None:
+        updates["settings"] = _load_json(_read_input(settings_file, MAX_SETTINGS_BYTES))
+    result = library.project_update(str(target), expected_sha256, **updates)
+    return _with_delivery(library, target, delivery, result)
+
+
 def build_project(library, project_dir):
     target = _external_path(project_dir)
-    delivery_path = target / "delivery.json"
-    delivery = None
-    if delivery_path.is_symlink():
-        raise StudioError("delivery_symlink", "delivery.json must be a regular local file.")
-    if delivery_path.is_file():
-        if delivery_path.stat().st_size > 1024 * 1024:
-            raise StudioError("invalid_delivery", "delivery.json exceeds the supported size.")
-        candidate = json.loads(delivery_path.read_text(encoding="utf-8"))
-        if isinstance(candidate, dict) and candidate.get("generator") == GENERATOR:
-            delivery = candidate
+    delivery = _read_delivery(target)
     result = library.build(str(target))
-    if delivery is not None:
-        delivery["validation"] = result["validation"]
-        delivery["files"] = _files(target)
-        delivery["video_encoding"] = "not_run"
-        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=target, prefix=".delivery-", delete=False) as handle:
-            temporary = Path(handle.name)
-            json.dump(delivery, handle, ensure_ascii=False, indent=2)
-            handle.write("\n")
-        try:
-            os.replace(temporary, delivery_path)
-        finally:
-            temporary.unlink(missing_ok=True)
-    return {**result, "delivery_updated": delivery is not None}
+    return _with_delivery(library, target, delivery, result)
+
+
+def render_project(library, project_dir, output_dir, width=None, height=None, time=None, timeout=90):
+    target = _external_path(project_dir)
+    output = _external_path(output_dir)
+    delivery = _read_delivery(target)
+    try:
+        result = library.render(str(target), str(output), width=width, height=height, time=time, timeout=timeout)
+    except Exception as error:
+        # Core can rebuild before an I/O error stops report publication. Do not
+        # leave an earlier delivery success attached to that changed state.
+        if delivery is not None:
+            try:
+                _sync_delivery(target, delivery, library.project_read(str(target)))
+            except Exception as sync_error:
+                error.delivery_sync_error = str(sync_error)
+        raise
+    return _with_delivery(library, target, delivery, result, render=True)
 
 
 def main(argv=None):
@@ -286,8 +407,22 @@ def main(argv=None):
     search.add_argument("--limit", type=int, default=8)
     inspect = sub.add_parser("inspect", help="Inspect an exact shader ID")
     inspect.add_argument("id")
+    project_read = sub.add_parser("project-read", help="Read current source, hash and persistent project settings")
+    project_read.add_argument("project_dir")
+    project_update = sub.add_parser("project-update", help="Save source/settings with a source-hash guard and snapshot")
+    project_update.add_argument("project_dir")
+    project_update.add_argument("--expected-sha256", required=True)
+    project_update.add_argument("--source-file", help="UTF-8 file containing the complete new main.frag")
+    project_update.add_argument("--settings-file", help="JSON file containing width/height, time or uniforms overrides")
     build = sub.add_parser("build", help="Rebuild an exported project's HTML preview")
     build.add_argument("project_dir")
+    render = sub.add_parser("render", help="Capture a real PNG and JSON evidence with installed Playwright/Chromium")
+    render.add_argument("project_dir")
+    render.add_argument("--out", required=True)
+    render.add_argument("--width", type=int)
+    render.add_argument("--height", type=int)
+    render.add_argument("--time", type=float)
+    render.add_argument("--timeout", type=int, default=90)
     validate = sub.add_parser("validate", help="Validate GLSL with the real compiler when available")
     validate.add_argument("fragment_path")
     args = parser.parse_args(argv)
@@ -309,13 +444,19 @@ def main(argv=None):
                 result = library.search(args.query, args.limit)
             elif args.command == "inspect":
                 result = library.inspect(args.id)
+            elif args.command == "project-read":
+                result = read_project(library, args.project_dir)
+            elif args.command == "project-update":
+                result = update_project(library, args.project_dir, args.expected_sha256, args.source_file, args.settings_file)
             elif args.command == "build":
                 result = build_project(library, args.project_dir)
+            elif args.command == "render":
+                result = render_project(library, args.project_dir, args.out, args.width, args.height, args.time, args.timeout)
             elif args.command == "validate":
                 result = library.validate(args.fragment_path)
             else:
                 result = library.doctor()
-        print(json.dumps(result, ensure_ascii=False, indent=2))
+        print(json.dumps(result, ensure_ascii=False, indent=2, allow_nan=False))
         return 2 if result.get("status") == "not_run" else 1 if result.get("status") == "failed" else 0
     except Exception as error:
         if isinstance(error, (StudioError, ToolchainError)) or callable(getattr(error, "as_dict", None)):
@@ -324,6 +465,8 @@ def main(argv=None):
             details = {"code": "local_io_error", "message": str(error)}
         else:
             raise
+        if hasattr(error, "delivery_sync_error"):
+            details["delivery_sync_error"] = error.delivery_sync_error
         print(json.dumps({"error": details}, ensure_ascii=False, indent=2))
         return 1
 

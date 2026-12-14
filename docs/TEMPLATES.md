@@ -33,7 +33,7 @@ python3 tools/studio.py init --template shader-study --name gear-study --out ../
 | `--template ID` | `plan` 和 `init` 必填；使用模板列表返回的真实 ID。 |
 | `--shader ID` | 可选，替换模板的默认 Shader；先通过 `search` 和 `inspect` 确认。 |
 | `--name NAME` | 可选，项目显示名称；默认采用模板 ID。 |
-| `--out DIR` | `init` 必填，指定仓库外的新目录或空目录。 |
+| `--out DIR` | `init`、`render` 必填；指定仓库外的新目录或空目录，渲染目录还须位于项目外。 |
 | `--skill-root DIR` | 全局选项，使用已有完整 Skill 文件夹。 |
 | `--source-root DIR` | 全局选项，使用已准备的固定版本 Shader 源码。 |
 | `--cache-dir DIR` | 全局选项，指定缓存位置。 |
@@ -71,18 +71,52 @@ python3 tools/studio.py init --template material-study --shader sculpt/14 --name
 
 ## 修改、重建与检查
 
-编辑导出项目中的 `main.frag`，然后运行：
+先读取导出项目，获得当前源码及真实 `source_sha256`：
+
+```bash
+python3 tools/studio.py project-read ../gear-study
+```
+
+把编辑后的完整 GLSL 保存到仓库外的文件，再用刚读到的哈希保存修改：
+
+```bash
+python3 tools/studio.py project-update ../gear-study --expected-sha256 "<source_sha256>" --source-file ../edited-main.frag
+```
+
+`project-update` 只修改导出工程，先保存旧源码与元数据的完整快照，再替换文件。源码已被其他编辑改变时，旧哈希会被拒绝；应重新读取和整理修改。每次更新清除旧验证状态，并将 HTML 标为需要重建。
+
+持久化预览参数使用 `--settings-file`。例如，将下面的 JSON 保存到仓库外的 `../preview-settings.json`：
+
+```json
+{"width": 640, "height": 640, "time": 1.2, "uniforms": {}}
+```
+
+```bash
+python3 tools/studio.py project-update ../gear-study --expected-sha256 "<当前 source_sha256>" --settings-file ../preview-settings.json
+```
+
+宽高须成对提供，范围为整数 1–4096；时间为 0–86400 秒。`uniforms` 只填写作品实际支持的用户参数，时间、分辨率、纹理通道和 receiver 等输入由运行环境管理。提供的顶层设置会合并；提供 `uniforms` 则替换整个用户参数表，空对象清空它。设置修改不改变源码哈希，多人编辑时仍应先重新读取当前工程。
+
+保存后构建和检查：
 
 ```bash
 python3 tools/studio.py build ../gear-study
 python3 tools/studio.py validate ../gear-study/main.frag
 ```
 
-对模板创建的项目，`build` 会同步更新 `delivery.json` 中的构建与验证状态；每次改动后重新检查画面，再填写新的验收结果。
+对模板创建的项目，`project-update`、`build` 和 `render` 会同步 `delivery.json` 的实际验证状态。每次改动后重新检查画面，再填写新的验收结果。
 
-`validate` 的结果取决于环境中的编译工具；缺少工具应记录为未运行。浏览器绘制需要另外打开预览，查看实际画面及 `window.__KORYAO_SHADER_REPORT__` 报告。动效至少观察两个不同时间点。画面检查完成后，再把对应结果写入交付记录。
+`validate` 的结果取决于环境中的编译工具；缺少工具应记录为未运行。手动预览可以打开 HTML，查看实际画面及 `window.__KORYAO_SHADER_REPORT__`。需要自动出图时，在同一 Python 环境准备依赖，再执行：
 
-PNG 需要从真实浏览器画面导出，视频需要实际帧渲染和编码。`motion-study` 的计划、HTML 以及 `delivery.json` 中的目标信息都不能替代成品文件。
+```bash
+python3 -m pip install playwright==1.55.0
+python3 -m playwright install chromium
+python3 tools/studio.py render ../gear-study --out ../gear-frame --width 640 --height 640 --time 1.2
+```
+
+`render` 输出真实 `preview.png` 与 `render-report.json`，记录当前源码 SHA-256、修订号、尺寸、时间、实际 uniform 值以及编译、链接、绘制和像素哈希。它的宽高与时间参数只作用于本次出图；永久设置用 `project-update` 保存。输出目录应是项目外的新目录或空目录，不覆盖旧截图。工具不会在渲染期间自动安装依赖。
+
+退出码为 0 表示实际渲染成功，1 表示失败，2 表示运行环境不可用而未渲染。没有浏览器或发生编译错误时不会生成 PNG，报告保留真实原因。动效至少查看两个不同时间点；成功绘制不自动等于视觉验收。视频仍需要帧序列和编码，`motion-study` 的计划与 HTML 不能替代 MP4 成品。
 
 ## 离线使用
 
@@ -107,6 +141,6 @@ python3 tools/studio.py --skill-root /path/to/koryao-shader-studio --source-root
 
 > 使用 KORYAO Shader Studio 的 `material-study` 模板，先查看计划和 Shader 的运行要求，再在指定的仓库外目录创建项目。把视觉目标写入 `brief.md`，修改 GLSL 后重新构建预览。记录真实执行的检查、输出路径与尚未完成的项目，保留来源和许可。
 
-能执行命令的模型宿主使用 `tools/studio.py` 即可。使用原生 Skill、MCP 或函数调用时，沿用同样的步骤和交付字段；模板初始化仍由主分支 CLI 完成，现有 MCP 工具提供底层 Shader 操作。宿主需要实际的文件编辑与浏览器能力才能继续完成视觉修改和验收。
+能执行命令的模型宿主使用 `tools/studio.py` 即可。使用原生 Skill、MCP 或函数调用时，沿用同样的步骤和交付字段；模板初始化由主分支 CLI 完成，Skill v1.1 的 10 个工具提供底层 Shader 操作，其中工程读写与 PNG 渲染已有专用接口。只接这些工具的宿主也可以修改 GLSL、保存参数和请求出图；渲染依赖需要提前安装，最终画面仍由模型或使用者检查。
 
 模型名称属于宿主配置，模板不写死某一家 API 或某一个版本。联调成功后，记录宿主、模型标识、工具版本、执行命令和真实输出，便于下一次复用。
