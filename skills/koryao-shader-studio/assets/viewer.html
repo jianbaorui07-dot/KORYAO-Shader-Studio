@@ -1,0 +1,382 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>KORYAO Shader Studio</title>
+  <style>
+    :root{--bg:#171a1d;--panel:#22272c;--panel-2:#2a3036;--line:#3b444d;--ink:#f2efe8;--muted:#aab3bb;--accent:#c3fb3c;--error:#ffb5a9;font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--ink);background:var(--bg);font-synthesis:none}
+    *{box-sizing:border-box}body{margin:0}button,input,select{font:inherit}button,select,input{color:var(--ink);accent-color:var(--accent)}button,select,input[type=number]{border:1px solid var(--line);border-radius:7px;background:var(--panel-2);padding:.65rem .8rem}button{cursor:pointer}button:hover:not(:disabled),select:hover{border-color:var(--accent)}button:focus-visible,select:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:3px}button:disabled{opacity:.4;cursor:not-allowed}a{color:var(--accent);text-underline-offset:3px}header{display:flex;align-items:center;justify-content:space-between;gap:1rem;border-bottom:1px solid var(--line);padding:1.2rem clamp(1rem,4vw,3rem)}.brand{font-size:.9rem;font-weight:700;letter-spacing:.12em}.brand-mark{display:inline-block;width:.6rem;height:.6rem;margin-right:.6rem;background:var(--accent)}.eyebrow{margin:0 0 .65rem;color:var(--muted);font-size:.75rem;letter-spacing:.09em;text-transform:uppercase}.shell{max-width:1500px;margin:0 auto;padding:clamp(1rem,3.3vw,2.8rem)}.heading{display:flex;align-items:flex-start;justify-content:space-between;gap:1.5rem;margin-bottom:1.6rem}h1{font-size:clamp(1.35rem,2.6vw,2.3rem);font-weight:600;letter-spacing:-.035em;line-height:1.15;margin:0}.tag{font-size:.7rem;border:1px solid var(--line);border-radius:30px;padding:.4rem .7rem;white-space:nowrap;color:var(--muted)}.layout{display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:1.2rem;align-items:start}.stage{min-width:0;border:1px solid var(--line);border-radius:12px;background:#111417;overflow:hidden}.canvas-wrap{min-height:180px;display:grid;place-items:center;background:linear-gradient(140deg,#15191d,#20262b);position:relative}canvas{display:block;width:100%;height:auto;max-height:78vh;object-fit:contain;touch-action:none;outline:none}.stage-bar{display:flex;align-items:center;justify-content:space-between;gap:1rem;min-height:46px;border-top:1px solid var(--line);padding:.75rem 1rem;color:var(--muted);font-size:.75rem;font-variant-numeric:tabular-nums}.dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--muted);margin-right:.45rem}.dot.ready{background:var(--accent)}.dot.error{background:var(--error)}aside{padding:1.2rem;background:var(--panel);border:1px solid var(--line);border-radius:12px}.section-label{color:var(--muted);text-transform:uppercase;letter-spacing:.12em;font-size:.68rem;margin:0 0 1rem}.field{display:grid;gap:.45rem;margin:0 0 1rem;font-size:.8rem}.field>span{color:var(--muted)}.field select,.field input[type=number]{width:100%}input[type=range]{width:100%;margin:.4rem 0 .1rem}.actions{display:grid;grid-template-columns:1fr 1fr;gap:.55rem;margin-bottom:1rem}.primary{background:var(--accent);border-color:var(--accent);color:#1c2410;font-weight:650}.wide{width:100%}.time-values{display:flex;align-items:center;gap:.55rem}.time-values input{min-width:0}.unit{font-size:.75rem;color:var(--muted)}.fine{color:var(--muted);font-size:.76rem;line-height:1.55;margin:1rem 0 0}.notice{border-left:2px solid var(--accent);padding:.05rem 0 .05rem .8rem;color:var(--muted);font-size:.78rem;line-height:1.55;margin:1rem 0}.failure{margin:1.2rem 0;padding:1rem;border:1px solid #75534d;border-radius:9px;color:var(--error);background:#302322}.failure h2{font-size:.95rem;margin:0 0 .55rem}.failure pre{font: .77rem/1.6 ui-monospace,SFMono-Regular,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;margin:0}.failure button{margin-top:.8rem}details{margin-top:1.4rem;color:var(--muted);font-size:.75rem;border-top:1px solid var(--line);padding-top:1rem}summary{cursor:pointer}details pre{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5;margin:1rem 0 0}footer{display:flex;justify-content:space-between;gap:1rem;margin-top:1.6rem;color:var(--muted);font-size:.72rem;line-height:1.6}footer p{margin:0;max-width:68ch}[hidden]{display:none!important}@media(max-width:800px){.layout{grid-template-columns:1fr}aside{display:grid;grid-template-columns:1fr 1fr;gap:0 1rem}.section-label,.actions,.wide,.fine,.notice{grid-column:1/-1}.heading{gap:.75rem}canvas{max-height:none}.source-top{display:none}footer{display:block}footer a{display:inline-block;margin-top:.7rem}}@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+  </style>
+</head>
+<body>
+  <header><div class="brand"><span class="brand-mark" aria-hidden="true"></span>KORYAO / SHADER STUDIO</div><a class="source-top source-link" href="#" target="_blank" rel="noopener noreferrer">Original source ↗</a></header>
+  <main class="shell">
+    <section class="heading"><div><p class="eyebrow" id="entry-id">GLSL study</p><h1 id="entry-title">Preparing shader</h1></div><span class="tag" id="edition">Original GLSL</span></section>
+    <section id="failure" class="failure" role="alert" hidden><h2>Unable to render this shader</h2><pre id="error-text"></pre><button id="reload" type="button">Reload viewer</button></section>
+    <div class="layout">
+      <section class="stage" aria-label="Shader preview">
+        <div class="canvas-wrap"><canvas id="canvas" width="320" height="240" aria-label="Live WebGL2 shader preview" tabindex="0"></canvas></div>
+        <div class="stage-bar"><span><span id="status-dot" class="dot"></span><span id="status">Preparing WebGL2</span></span><span id="frame-info">—</span></div>
+      </section>
+      <aside aria-label="Preview controls">
+        <p class="section-label">Preview controls</p>
+        <div class="actions"><button id="play" type="button" class="primary" disabled>Play</button><button id="reset" type="button" disabled>Reset</button></div>
+        <label class="field"><span>Resolution</span><select id="resolution" disabled><option value="320" selected>320 px · Preview</option><option value="640">640 px</option><option value="960">960 px</option><option value="1200">1200 px · Export</option></select></label>
+        <div class="field" id="time-field" hidden><label for="time-number" class="unit">Time</label><div class="time-values"><input id="time-number" type="number" min="0" step="0.01" value="0"><span class="unit">seconds</span></div><input id="time-range" type="range" min="0" max="3" step="0.01" value="0" aria-label="Animation time"></div>
+        <label class="field" id="camera-field" hidden><span>Camera</span><select id="camera"></select></label>
+        <label class="field" id="light-field" hidden><span>Lighting</span><select id="light"></select></label>
+        <label class="field" id="open-field" hidden><span>Open / cutaway</span><input id="open" type="range" min="0" max="1" step="0.01" value="0"></label>
+        <button id="save" class="wide" type="button" disabled>Save PNG</button>
+        <p id="camera-note" class="notice" hidden>Camera-only preview. The separate receiver pass for table caustics is not enabled.</p>
+        <p id="texture-note" class="notice" hidden>Texture channels use complete 1 × 1 zero placeholders. No external texture content is loaded.</p>
+        <p id="timeline-note" class="fine"></p>
+      </aside>
+    </div>
+    <details><summary>Rendering details</summary><pre id="render-details">Waiting for the first real draw.</pre></details>
+    <footer><p>Source: GLSL Studies by Gökay Aydoğan / gokayfem. Original MIT attribution and third-party notices remain applicable. Compile and draw status describes this browser run; it is not a visual-quality assessment.</p><a class="source-link" href="#" target="_blank" rel="noopener noreferrer">Source &amp; attribution ↗</a></footer>
+  </main>
+  <script id="shader-payload" type="application/json">__KORYAO_PAYLOAD_JSON__</script>
+  <script>
+  "use strict";
+  (() => {
+    const $ = id => document.getElementById(id);
+    const report = window.__KORYAO_SHADER_REPORT__ = {
+      status: "error", compiled: false, linked: false, drawn: false,
+      gl_error: null, renderer: null, active_uniforms: [], warnings: [],
+      width: 0, height: 0, time: 0, frames: 0
+    };
+    const canvas = $("canvas");
+    let gl, program, entry, payload, family, policy, aspect, currentTime = 0, initialTime = 0;
+    let playing = false, animationRequest = null, lastTick = 0, fence = null, timelineFrame = 0;
+    let cameraName = null, lightName = null, drag = false;
+    const uniforms = new Map(), parameterValues = {}, textureBindings = [];
+    let mouse = [0, 0, 0, 0];
+
+    function warn(message) { if (!report.warnings.includes(message)) report.warnings.push(message); }
+    function syncDetails() {
+      $("render-details").textContent = JSON.stringify(report, null, 2);
+      $("frame-info").textContent = report.width ? `${report.width} × ${report.height} · ${currentTime.toFixed(2)} s` : "—";
+    }
+    function pause() {
+      playing = false;
+      if (animationRequest !== null) cancelAnimationFrame(animationRequest);
+      animationRequest = null;
+      if (fence && gl && !gl.isContextLost()) gl.deleteSync(fence);
+      fence = null;
+      $("play").textContent = "Play";
+    }
+    function fail(error) {
+      pause();
+      report.status = "error";
+      report.error = error instanceof Error ? error.message : String(error);
+      if (gl && report.gl_error === null) report.gl_error = gl.getError();
+      $("failure").hidden = false;
+      $("error-text").textContent = report.error;
+      $("status").textContent = "Rendering stopped";
+      $("status-dot").className = "dot error";
+      for (const id of ["play", "reset", "save", "resolution", "time-range", "time-number", "camera", "light", "open"]) $(id).disabled = true;
+      syncDetails();
+    }
+    function guarded(callback) { return event => { try { callback(event); } catch (error) { fail(error); } }; }
+    window.addEventListener("error", event => fail(event.error || event.message));
+    window.addEventListener("unhandledrejection", event => fail(event.reason));
+    $("reload").onclick = () => location.reload();
+
+    function compile(type, source) {
+      const shader = gl.createShader(type);
+      gl.shaderSource(shader, source);
+      gl.compileShader(shader);
+      if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+        const message = gl.getShaderInfoLog(shader) || "Shader compilation failed without a log.";
+        gl.deleteShader(shader);
+        throw new Error((type === gl.FRAGMENT_SHADER ? "Fragment" : "Vertex") + " shader compilation failed:\n" + message);
+      }
+      return shader;
+    }
+
+    function typeDescription(type) {
+      const names = ["FLOAT", "FLOAT_VEC2", "FLOAT_VEC3", "FLOAT_VEC4", "INT", "INT_VEC2", "INT_VEC3", "INT_VEC4", "UNSIGNED_INT", "UNSIGNED_INT_VEC2", "UNSIGNED_INT_VEC3", "UNSIGNED_INT_VEC4", "BOOL", "BOOL_VEC2", "BOOL_VEC3", "BOOL_VEC4", "FLOAT_MAT2", "FLOAT_MAT3", "FLOAT_MAT4", "FLOAT_MAT2x3", "FLOAT_MAT2x4", "FLOAT_MAT3x2", "FLOAT_MAT3x4", "FLOAT_MAT4x2", "FLOAT_MAT4x3", "SAMPLER_2D", "SAMPLER_3D", "SAMPLER_CUBE", "SAMPLER_2D_SHADOW", "SAMPLER_2D_ARRAY", "SAMPLER_2D_ARRAY_SHADOW", "SAMPLER_CUBE_SHADOW", "INT_SAMPLER_2D", "INT_SAMPLER_3D", "INT_SAMPLER_CUBE", "INT_SAMPLER_2D_ARRAY", "UNSIGNED_INT_SAMPLER_2D", "UNSIGNED_INT_SAMPLER_3D", "UNSIGNED_INT_SAMPLER_CUBE", "UNSIGNED_INT_SAMPLER_2D_ARRAY"];
+      return names.find(name => gl[name] === type) || "GL_ENUM_" + type;
+    }
+
+    function reflectUniforms() {
+      let nextUnit = 0;
+      const maxUnits = gl.getParameter(gl.MAX_TEXTURE_IMAGE_UNITS);
+      for (let i = 0; i < gl.getProgramParameter(program, gl.ACTIVE_UNIFORMS); i++) {
+        const active = gl.getActiveUniform(program, i);
+        const name = active.name.replace(/\[0\]$/, "");
+        const info = { name, gl_name: active.name, type: active.type, size: active.size, location: gl.getUniformLocation(program, active.name) };
+        uniforms.set(name, info);
+        const type = typeDescription(active.type);
+        report.active_uniforms.push({ name, gl_name: active.name, type, size: active.size });
+        if (type.includes("SAMPLER")) {
+          if (active.type !== gl.SAMPLER_2D) throw new Error(`Unsupported active sampler ${name}: ${type}. This offline viewer supplies float sampler2D placeholders only.`);
+          if (nextUnit + active.size > maxUnits) throw new Error("The shader needs more texture units than this browser provides.");
+          const units = [];
+          for (let j = 0; j < active.size; j++) {
+            const unit = nextUnit++, texture = gl.createTexture();
+            gl.activeTexture(gl.TEXTURE0 + unit);
+            gl.bindTexture(gl.TEXTURE_2D, texture);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+            gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 0]));
+            textureBindings.push({ unit, texture });
+            units.push(unit);
+          }
+          if (active.size === 1) gl.uniform1i(info.location, units[0]);
+          else gl.uniform1iv(info.location, new Int32Array(units));
+          if (name !== "uReceiver") {
+            warn(`Active sampler ${name} receives a complete 1 × 1 zero placeholder; its channel dimensions are reported truthfully.`);
+            $("texture-note").hidden = false;
+          }
+        }
+      }
+    }
+
+    function flatNumbers(value, name) {
+      const flat = Array.isArray(value) ? value.flat(Infinity) : ArrayBuffer.isView(value) ? Array.from(value) : [value];
+      return flat.map(item => {
+        const number = typeof item === "boolean" ? Number(item) : item;
+        if (typeof number !== "number" || !Number.isFinite(number)) throw new Error(`Uniform ${name} requires finite numeric or boolean values.`);
+        return number;
+      });
+    }
+
+    function setUniform(info, value) {
+      if (value === undefined || info.location === null || info.type === gl.SAMPLER_2D) return;
+      const descriptor = typeDescription(info.type);
+      const vectorLength = descriptor.match(/_VEC([234])$/);
+      const matrixShape = descriptor.match(/^FLOAT_MAT([234])(?:x([234]))?$/);
+      const components = matrixShape ? Number(matrixShape[1]) * Number(matrixShape[2] || matrixShape[1]) : vectorLength ? Number(vectorLength[1]) : 1;
+      const expected = components * info.size;
+      const all = flatNumbers(value, info.name);
+      if (all.length < expected) throw new Error(`Uniform ${info.name} needs ${expected} numeric components; received ${all.length}.`);
+      const numbers = all.slice(0, expected);
+      if (descriptor.startsWith("BOOL") && numbers.some(number => number !== 0 && number !== 1)) throw new Error(`Boolean uniform ${info.name} accepts only true/false or 0/1.`);
+      if (descriptor.startsWith("INT") || descriptor.startsWith("UNSIGNED_INT")) {
+        const unsigned = descriptor.startsWith("UNSIGNED_INT");
+        if (numbers.some(number => !Number.isInteger(number) || number < (unsigned ? 0 : -2147483648) || number > (unsigned ? 4294967295 : 2147483647))) throw new Error(`Uniform ${info.name} requires valid ${unsigned ? "unsigned" : "signed"} 32-bit integers.`);
+      }
+      const loc = info.location;
+      if (matrixShape) {
+        const suffix = matrixShape[1] + (matrixShape[2] ? "x" + matrixShape[2] : "");
+        gl["uniformMatrix" + suffix + "fv"](loc, false, new Float32Array(numbers));
+      } else if (descriptor === "FLOAT" && info.size === 1) gl.uniform1f(loc, numbers[0]);
+      else if ((descriptor === "INT" || descriptor === "BOOL") && info.size === 1) gl.uniform1i(loc, numbers[0]);
+      else if (descriptor === "UNSIGNED_INT" && info.size === 1) gl.uniform1ui(loc, numbers[0]);
+      else if (descriptor.startsWith("FLOAT")) gl["uniform" + components + "fv"](loc, new Float32Array(numbers));
+      else if (descriptor.startsWith("UNSIGNED_INT")) gl["uniform" + components + "uiv"](loc, new Uint32Array(numbers));
+      else if (descriptor.startsWith("INT") || descriptor.startsWith("BOOL")) gl["uniform" + components + "iv"](loc, new Int32Array(numbers));
+      else throw new Error(`Unsupported active uniform ${info.name}: ${descriptor}.`);
+    }
+
+    function valuesForFrame(width, height, delta) {
+      const values = { ...(entry.defaults || {}), ...parameterValues };
+      if (family === "numbered") {
+        values.uResolution = [width, height];
+        values.uTime = currentTime;
+        if (uniforms.has("uLoop") && values.uLoop === undefined) values.uLoop = 1;
+        if (uniforms.has("uHasReceiver")) values.uHasReceiver = false;
+      } else {
+        const now = new Date();
+        values.iResolution = [width, height, 1];
+        values.iTime = currentTime;
+        values.iTimeDelta = delta;
+        values.iFrameRate = delta > 0 ? 1 / delta : Number(entry.defaults?.iFrameRate) > 0 ? Number(entry.defaults.iFrameRate) : 30;
+        values.iFrame = timelineFrame;
+        values.iMouse = mouse;
+        values.iDate = [now.getFullYear(), now.getMonth(), now.getDate(), now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds() + now.getMilliseconds() / 1000];
+        values.iChannelTime = [currentTime, currentTime, currentTime, currentTime];
+        values.iChannelResolution = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1];
+      }
+      return values;
+    }
+
+    function updateTimeControls() {
+      $("time-number").value = currentTime.toFixed(2);
+      $("time-range").max = String(Math.max(family === "numbered" ? 3 : 15, Math.ceil(currentTime)));
+      $("time-range").value = String(currentTime);
+    }
+
+    function draw(delta = 0) {
+      if (!gl || !program || gl.isContextLost()) throw new Error("The WebGL2 context is unavailable. Reload the viewer.");
+      const width = Number($("resolution").value), height = Math.max(1, Math.round(width * aspect[1] / aspect[0]));
+      if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
+      gl.viewport(0, 0, width, height);
+      gl.useProgram(program);
+      for (const binding of textureBindings) { gl.activeTexture(gl.TEXTURE0 + binding.unit); gl.bindTexture(gl.TEXTURE_2D, binding.texture); }
+      const values = valuesForFrame(width, height, delta);
+      for (const [name, info] of uniforms) setUniform(info, values[name]);
+      gl.clearColor(0, 0, 0, 1);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      const error = gl.getError();
+      report.gl_error = error;
+      if (error !== gl.NO_ERROR || gl.isContextLost()) throw new Error(`WebGL draw failed (error ${error}).`);
+      timelineFrame++;
+      report.frames++;
+      report.width = width; report.height = height; report.time = currentTime;
+      report.drawn = true; report.status = "ready";
+      delete report.error;
+      $("status").textContent = playing ? "Playing · WebGL2" : "Ready · WebGL2";
+      $("status-dot").className = "dot ready";
+      $("save").disabled = false;
+      updateTimeControls();
+      syncDetails();
+    }
+
+    function addSelect(fieldId, selectId, name, labels) {
+      if (!name || !uniforms.has(name)) return false;
+      const select = $(selectId);
+      labels.forEach((label, value) => select.add(new Option(label, String(value))));
+      const initial = Number(entry.defaults?.[name] ?? 0);
+      select.value = String(initial);
+      if (select.selectedIndex < 0) { select.add(new Option("Value " + initial, String(initial))); select.value = String(initial); }
+      parameterValues[name] = initial;
+      $(fieldId).hidden = false;
+      select.onchange = guarded(() => { pause(); parameterValues[name] = Number(select.value); draw(); });
+      return true;
+    }
+
+    function buildControls() {
+      const group = String(entry.collection || entry.id || "");
+      if (uniforms.has("uCamMode")) { cameraName = "uCamMode"; addSelect("camera-field", "camera", cameraName, ["Hero", "Macro"]); }
+      else if (uniforms.has("uView") && (group.startsWith("terrain") || group.startsWith("sculpt"))) {
+        cameraName = "uView";
+        addSelect("camera-field", "camera", cameraName, group.startsWith("terrain") ? ["Hero", "Close", "Reverse"] : ["Hero", "Grazing", "Cutaway", "Close"]);
+      }
+      if (uniforms.has("uLightMode")) { lightName = "uLightMode"; addSelect("light-field", "light", lightName, ["Studio", "Neutral", "Grazing", "Backlit"]); }
+      else if (uniforms.has("uLightPreset")) { lightName = "uLightPreset"; addSelect("light-field", "light", lightName, ["Hero", "Front", "Grazing", "Backlit"]); }
+      else if (uniforms.has("uLight") && group.startsWith("terrain")) { lightName = "uLight"; addSelect("light-field", "light", lightName, ["Default", "Sun 1", "Sun 2"]); }
+      if (uniforms.has("uOpen")) {
+        $("open-field").hidden = false;
+        $("open").step = uniforms.get("uOpen").type === gl.FLOAT ? "0.01" : "1";
+        $("open").value = String(entry.defaults?.uOpen ?? 0);
+        $("open").oninput = guarded(() => { pause(); parameterValues.uOpen = Number($("open").value); draw(); });
+      }
+      $("time-field").hidden = !uniforms.has(family === "numbered" ? "uTime" : "iTime");
+      $("play").disabled = !uniforms.has(family === "numbered" ? "uTime" : "iTime") && !uniforms.has("iFrame");
+      $("reset").disabled = false;
+      $("resolution").disabled = false;
+      $("timeline-note").textContent = family === "numbered" ? "Original study timeline: three-second playback loop. Choose a frame while paused." : "Showcase timeline: continuous seconds. Drag on the image when the shader exposes a mouse camera.";
+      if (uniforms.has("uHasReceiver") || policy === "camera_only") {
+        $("camera-note").hidden = false;
+        warn("Camera-only interface preview: uHasReceiver=false; the separate caustic receiver pass is not rendered.");
+      }
+      updateTimeControls();
+    }
+
+    function play() {
+      if (playing) { pause(); $("status").textContent = "Ready · WebGL2"; return; }
+      playing = true; lastTick = performance.now(); $("play").textContent = "Pause";
+      function tick(now) {
+        if (!playing) return;
+        try {
+          if (fence) {
+            const state = gl.clientWaitSync(fence, 0, 0);
+            if (state === gl.WAIT_FAILED) throw new Error("WebGL synchronization failed.");
+            if (state === gl.ALREADY_SIGNALED || state === gl.CONDITION_SATISFIED) { gl.deleteSync(fence); fence = null; }
+          }
+          const delta = (now - lastTick) / 1000;
+          if (!fence && delta >= 1 / 30) {
+            currentTime += delta;
+            if (family === "numbered") currentTime %= 3;
+            lastTick = now;
+            draw(delta);
+            fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+            gl.flush();
+          }
+          animationRequest = requestAnimationFrame(tick);
+        } catch (error) { fail(error); }
+      }
+      animationRequest = requestAnimationFrame(tick);
+    }
+
+    $("play").onclick = guarded(play);
+    $("resolution").onchange = guarded(() => { pause(); draw(); });
+    function setTime(value) {
+      const next = Number(value);
+      if (!Number.isFinite(next) || next < 0) throw new Error("Time must be a finite, nonnegative number of seconds.");
+      pause(); currentTime = next; timelineFrame = 0; draw();
+    }
+    $("time-range").oninput = guarded(() => setTime($("time-range").value));
+    $("time-number").onchange = guarded(() => setTime($("time-number").value));
+    $("reset").onclick = guarded(() => {
+      pause(); currentTime = initialTime; timelineFrame = 0; mouse = [0, 0, 0, 0];
+      for (const name of Object.keys(parameterValues)) delete parameterValues[name];
+      if (cameraName) { parameterValues[cameraName] = Number(entry.defaults?.[cameraName] ?? 0); $("camera").value = String(parameterValues[cameraName]); }
+      if (lightName) { parameterValues[lightName] = Number(entry.defaults?.[lightName] ?? 0); $("light").value = String(parameterValues[lightName]); }
+      if (uniforms.has("uOpen")) parameterValues.uOpen = Number(entry.defaults?.uOpen ?? 0);
+      $("open").value = String(entry.defaults?.uOpen ?? 0);
+      draw();
+    });
+    $("save").onclick = guarded(() => {
+      pause(); draw();
+      const link = document.createElement("a");
+      link.download = String(entry.id || "shader").replace(/[^a-zA-Z0-9_-]+/g, "-") + ".png";
+      link.href = canvas.toDataURL("image/png");
+      link.click();
+    });
+
+    function mousePosition(event) {
+      const rect = canvas.getBoundingClientRect();
+      return [Math.max(0, Math.min(canvas.width, (event.clientX - rect.left) * canvas.width / rect.width)), Math.max(0, Math.min(canvas.height, (rect.bottom - event.clientY) * canvas.height / rect.height))];
+    }
+    canvas.addEventListener("pointerdown", guarded(event => {
+      if (!uniforms.has("iMouse") || report.status !== "ready") return;
+      const [x, y] = mousePosition(event); mouse = [x, y, Math.max(1, x), Math.max(1, y)]; drag = true;
+      canvas.setPointerCapture(event.pointerId); if (!playing) draw();
+    }));
+    canvas.addEventListener("pointermove", guarded(event => { if (!drag) return; [mouse[0], mouse[1]] = mousePosition(event); if (!playing) draw(); }));
+    function releasePointer() { if (!drag) return; drag = false; mouse[2] = -Math.abs(mouse[2]); mouse[3] = -Math.abs(mouse[3]); if (!playing) draw(); }
+    canvas.addEventListener("pointerup", guarded(releasePointer));
+    canvas.addEventListener("pointercancel", guarded(releasePointer));
+    document.addEventListener("visibilitychange", () => { if (document.hidden) { pause(); if (report.status === "ready") $("status").textContent = "Ready · WebGL2"; } });
+    canvas.addEventListener("webglcontextlost", event => { event.preventDefault(); report.gl_error = gl ? gl.CONTEXT_LOST_WEBGL : null; fail(new Error("The browser lost the WebGL context. Reload at a smaller resolution.")); });
+
+    try {
+      payload = JSON.parse($("shader-payload").textContent);
+      if (!payload || typeof payload.fragment !== "string" || !payload.fragment.trim() || !payload.entry) throw new Error("The shader payload is missing or invalid.");
+      entry = payload.entry;
+      family = entry.family === "study" ? "numbered" : entry.family;
+      if (!["numbered", "showcase"].includes(family)) throw new Error("Unsupported shader family: " + String(entry.family));
+      policy = typeof entry.render_policy === "string" ? entry.render_policy : entry.render_policy?.mode || entry.render_policy?.kind || "single_pass";
+      $("entry-id").textContent = String(entry.id || "GLSL study");
+      $("entry-title").textContent = String(entry.title || entry.id || "GLSL study");
+      $("edition").textContent = payload.modified ? "Edited derivative" : "Original GLSL";
+      document.title = String(entry.title || entry.id || "GLSL study") + " · KORYAO Shader Studio";
+      const sourceURL = new URL(payload.source_url || "https://github.com/gokayfem/glsl-studies");
+      if (sourceURL.protocol !== "https:" && sourceURL.protocol !== "http:") throw new Error("Source links must use HTTP or HTTPS.");
+      document.querySelectorAll(".source-link").forEach(link => { link.href = sourceURL.href; });
+      const identity = String(entry.id || "") + " " + String(entry.source_path || "");
+      if (policy === "requires_multipass" || /fn-121-jfaStep2D(?:\.glsl)?(?:\s|$)/.test(identity)) throw new Error("This study needs its Buffer A feedback pass. Export the pass bundle and use the documented 256 × 256 RGBA32F ping-pong host; this single-pass viewer cannot render it faithfully.");
+      if (policy === "known_input_issue" || /fn-226-foliageSampleContact(?:\.glsl)?(?:\s|$)/.test(identity)) throw new Error("This original study requires a signed 64 × 64 contact field and has a documented procedural-macro scope issue. The unchanged source can be exported, but this viewer cannot claim a complete texture-free rendering.");
+      aspect = entry.aspect_ratio || (family === "numbered" ? [4, 3] : [16, 9]);
+      if (!Array.isArray(aspect) || aspect.length !== 2 || aspect.some(value => typeof value !== "number" || !Number.isFinite(value) || value <= 0)) throw new Error("The aspect ratio must contain two positive finite numbers.");
+      initialTime = Number(entry.defaults?.[family === "numbered" ? "uTime" : "iTime"] ?? (family === "numbered" ? 1.2 : 0));
+      if (!Number.isFinite(initialTime) || initialTime < 0) throw new Error("The initial shader time is invalid.");
+      currentTime = initialTime;
+      if (Array.isArray(entry.defaults?.iMouse) && entry.defaults.iMouse.length === 4) mouse = flatNumbers(entry.defaults.iMouse, "iMouse");
+      gl = canvas.getContext("webgl2", { antialias: false, alpha: false, depth: false, stencil: false, preserveDrawingBuffer: true, premultipliedAlpha: false });
+      if (!gl) throw new Error("WebGL2 is unavailable in this browser or GPU configuration.");
+      const rendererInfo = gl.getExtension("WEBGL_debug_renderer_info");
+      report.renderer = rendererInfo ? gl.getParameter(rendererInfo.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+      const vertex = compile(gl.VERTEX_SHADER, "#version 300 es\nvoid main(){gl_Position=vec4(gl_VertexID==1?3.:-1.,gl_VertexID==2?3.:-1.,0.,1.);}");
+      const fragment = compile(gl.FRAGMENT_SHADER, payload.fragment);
+      report.compiled = true;
+      program = gl.createProgram(); gl.attachShader(program, vertex); gl.attachShader(program, fragment); gl.linkProgram(program);
+      gl.deleteShader(vertex); gl.deleteShader(fragment);
+      if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error("Program linking failed:\n" + (gl.getProgramInfoLog(program) || "No linker log."));
+      report.linked = true;
+      gl.useProgram(program); gl.bindVertexArray(gl.createVertexArray());
+      gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE);
+      reflectUniforms(); buildControls(); draw();
+    } catch (error) { fail(error); }
+  })();
+  </script>
+</body>
+</html>

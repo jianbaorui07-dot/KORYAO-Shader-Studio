@@ -1,0 +1,52 @@
+name: KORYAO Shader Skill
+
+on:
+  push:
+    branches: [skills/glsl-studio]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: koryao-shader-skill-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+      PYTHONUTF8: '1'
+      LIBGL_ALWAYS_SOFTWARE: '1'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6, same pin as source
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6, same pin as source
+        with:
+          python-version: '3.12'
+      - name: Install real compiler and browser
+        run: |
+          sources=/etc/apt/sources.list.d/ubuntu.sources
+          test -s "$sources"
+          apt_opts=(-o "Dir::Etc::sourcelist=$sources" -o Dir::Etc::sourceparts=- -o Acquire::Retries=3)
+          sudo apt-get "${apt_opts[@]}" update
+          sudo apt-get "${apt_opts[@]}" install -y glslang-tools libgl1-mesa-dri xvfb xauth
+          python -m pip install playwright==1.55.0
+          python -m playwright install --with-deps chromium
+      - name: Verify source identity and tool integration
+        run: |
+          set -o pipefail
+          mkdir -p "$RUNNER_TEMP/shader-evidence"
+          python tests/shader-skill/test_shader_skill.py --skill-root "$GITHUB_WORKSPACE/skills/koryao-shader-studio" --source-root "$GITHUB_WORKSPACE" --require-compiler -v 2>&1 | tee "$RUNNER_TEMP/shader-evidence/integration-tests.txt"
+      - name: Compile and draw representative works in WebGL2
+        run: |
+          python tests/shader-skill/test_webgl.py --skill-root "$GITHUB_WORKSPACE/skills/koryao-shader-studio" --source-root "$GITHUB_WORKSPACE" --out "$RUNNER_TEMP/shader-evidence/webgl"
+      - name: Preserve validation evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: koryao-shader-skill-evidence
+          path: ${{ runner.temp }}/shader-evidence
+          if-no-files-found: warn
+          retention-days: 30
