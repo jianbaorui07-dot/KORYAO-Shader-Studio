@@ -1,0 +1,30 @@
+name: Back up GLSL Studies exactly
+
+on:
+  push:
+    branches: [backup/glsl-studies-run-20261214]
+    paths:
+      - .github/workflows/backup-glsl-studies.yml
+      - backup/glsl-studies/**
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: glsl-studies-exact-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Mirror Git objects and verify release archives
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PYTHONUNBUFFERED: '1'
+        run: python3 backup/glsl-studies/backup.py
