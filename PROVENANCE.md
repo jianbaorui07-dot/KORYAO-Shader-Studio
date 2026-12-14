@@ -1,6 +1,6 @@
 # Provenance and exclusion register
 
-Scope: code-only current source tree of HI, December 14, 2026. The earlier research repository is not modified. This register does not certify rights over historical content or assert that earlier commits have been erased.
+Scope: the legacy metadata utility retained on `main`, based on the December 14, 2026 source tree. The December 15 README presents KORYAO Shader Studio and links to the separate `skills/glsl-studio` implementation, the original GLSL backup branch, and its release archives. Those branches and archives retain their own licenses, credit files and third-party notices; this register does not extend the legacy utility's MIT license to them. The README links to attributed upstream preview images; no preview image files are stored on `main`. The earlier research repository is not modified. This register does not certify rights over historical content or assert that earlier commits have been erased.
 
 ## Included files — complete allowlist
 
@@ -8,7 +8,7 @@ Scope: code-only current source tree of HI, December 14, 2026. The earlier resea
 | --- | --- | --- |
 | .github/workflows/ci.yml | AI-assisted original CI configuration written for this revision | MIT for configuration; external GitHub Actions are not vendored |
 | .gitignore | New local development configuration | MIT |
-| README.md | AI-assisted original project documentation | MIT |
+| README.md | AI-assisted project landing page with attributed links to the GLSL project and preview images | MIT for original documentation text; linked upstream assets retain their own terms |
 | LICENSE | Standard MIT license text; project code permission | MIT; no third-party content relicensing |
 | PROVENANCE.md | Newly authored audit register | MIT |
 | PUBLICATION_POLICY.md | Newly authored publication rules | MIT |
@@ -37,7 +37,7 @@ Predecessor release branch snapshot: 34352a3d40b642607bd13b63594e9c0e518017ac. T
 
 Individual excluded preview filenames: 102578.jpg, 109245.jpg, 110180.jpg, 117032.jpg, 125104.jpg, 127571.jpg, 128391.jpg, 131819.jpg, 135299.jpg, 135382.jpg, 135428.jpg, 137259.jpg, 138359.jpg, 138464.jpg, 140408.jpg, 141639.jpg, 148758.jpg, 150389.jpg, 151904.jpg, 160885.jpg, 92937.jpg, 93014.jpg, 94979.jpg, 98268.jpg.
 
-Retained third-party items: **zero**. Therefore no positive item-level CC0 assertions are made for the current release. Exclusion is not a determination that an upstream work is unlawful to use.
+Retained items from the excluded legacy collections in the `main` file tree: **zero**. Therefore no positive item-level CC0 assertions are made for that legacy utility. Exclusion is not a determination that an upstream work is unlawful to use.
 
 ## Original research repository
 
